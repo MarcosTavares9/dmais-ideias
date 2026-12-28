@@ -276,6 +276,7 @@ export interface IdeaSummary {
   weeks: PeriodCount[]; // da mais antiga para a atual
   months: PeriodCount[];
   topAuthors: { authorRe: string; total: number }[]; // ranking do mês atual
+  years: number[]; // anos com fichas, do mais recente para o mais antigo
 }
 
 function isPeriodList(value: unknown): value is PeriodCount[] {
@@ -296,6 +297,8 @@ export async function getSummary(signal?: AbortSignal): Promise<IdeaSummary> {
     !Number.isInteger(data.thisMonth) ||
     !isPeriodList(data.weeks) ||
     !isPeriodList(data.months) ||
+    !Array.isArray(data.years) ||
+    !data.years.every((y) => Number.isInteger(y)) ||
     !Array.isArray(data.topAuthors) ||
     !data.topAuthors.every((a) => isRecord(a) && typeof a.authorRe === "string" && Number.isInteger(a.total))
   ) {

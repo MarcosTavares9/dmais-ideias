@@ -57,8 +57,3 @@ export function applyYear(year: string, dateFrom: string, dateTo: string): { dat
     dateTo: dateTo !== "" && dateTo < end ? dateTo : end,
   };
 }
-
-// Anos oferecidos no filtro: o ano atual e o anterior.
-export function yearOptions(count = 2, now: Date = new Date()): string[] {
-  return Array.from({ length: count }, (_, i) => String(now.getFullYear() - i));
-}

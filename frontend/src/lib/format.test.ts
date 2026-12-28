@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, todayIso, truncate, onlyDigits, applyYear, yearOptions } from "./format";
+import { formatDate, todayIso, truncate, onlyDigits, applyYear } from "./format";
 
 describe("formatDate", () => {
   it("converte AAAA-MM-DD para DD/MM/AAAA sem deslocar o dia", () => {
@@ -63,11 +63,5 @@ describe("applyYear", () => {
   it("vale o intervalo mais estreito entre o ano e o período", () => {
     expect(applyYear("2026", "2026-03-01", "2026-04-30")).toEqual({ dateFrom: "2026-03-01", dateTo: "2026-04-30" });
     expect(applyYear("2026", "2025-06-01", "2027-02-01")).toEqual({ dateFrom: "2026-01-01", dateTo: "2026-12-31" });
-  });
-});
-
-describe("yearOptions", () => {
-  it("oferece o ano atual e o anterior", () => {
-    expect(yearOptions(2, new Date(2026, 11, 28))).toEqual(["2026", "2025"]);
   });
 });

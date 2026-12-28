@@ -4,15 +4,13 @@ import PageHeading from "../components/PageHeading";
 import StatusBadge from "../components/StatusBadge";
 import { useLayout } from "../components/Layout";
 import { Alert, Button, Card, Loading } from "../components/ui";
-import { applyYear, formatDate, onlyDigits, truncate, yearOptions } from "../lib/format";
+import { applyYear, formatDate, onlyDigits, truncate } from "../lib/format";
 import { DEFAULT_SORT, SORT_LABELS, sortIdeas, type Sort, type SortKey } from "../lib/ideaSort";
 import { PAGE_SIZE, PAGE_SIZES, pageWindow, paginate } from "../lib/pagination";
-import { isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
+import { getSummary, isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
 import "./IdeaListPage.scss";
 
 const EMPTY_FILTERS = { authorRe: "", ideaDate: "", dateFrom: "", dateTo: "", year: "" };
-// Ao abrir a lista, mostra só o ano atual ("Todos" no seletor mostra tudo).
-const DEFAULT_YEAR = String(new Date().getFullYear());
 type Filters = typeof EMPTY_FILTERS;
 const sameFilters = (a: Filters, b: Filters) => (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
 
@@ -30,7 +28,6 @@ export default function IdeaListPage() {
   const initial: Filters = {
     ...EMPTY_FILTERS,
     authorRe: params.get("authorRe") ?? "",
-    year: params.has("authorRe") ? "" : DEFAULT_YEAR, // vindo do ranking, mostra todos os anos
   };
 
   const [status, setStatus] = useState<IdeaStatus>("active");
@@ -41,12 +38,36 @@ export default function IdeaListPage() {
   const [reload, setReload] = useState(0);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [page, setPage] = useState(1);
+  // Anos vêm do banco (null = ainda carregando). Ao abrir, a lista mostra o ano mais recente;
+  // vindo do ranking (?authorRe=), mostra todos os anos.
+  const [years, setYears] = useState<string[] | null>(null);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
 
   // Mudou a situação, a busca ou a ordem: volta para a primeira página.
   useEffect(() => setPage(1), [status, applied, sort, pageSize]);
 
   useEffect(() => {
+    const controller = new AbortController();
+    getSummary(controller.signal)
+      .then((summary) => {
+        const found = summary.years.map(String);
+        setYears(found);
+        const first = found[0];
+        if (first !== undefined && !params.has("authorRe")) {
+          setDraft((current) => ({ ...current, year: first }));
+          setApplied((current) => ({ ...current, year: first }));
+        }
+      })
+      .catch((e: unknown) => {
+        if (isApiError(e) && e.kind === "aborted") return;
+        setYears([]); // sem os anos, a lista segue sem o filtro de ano
+      });
+    return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (years === null) return; // espera saber o ano mais recente antes da primeira busca
     const controller = new AbortController();
     setError(null);
     const { year, dateFrom, dateTo, ...rest } = applied;
@@ -57,7 +78,7 @@ export default function IdeaListPage() {
         setError(isApiError(e) ? e.message : "Erro inesperado.");
       });
     return () => controller.abort();
-  }, [status, applied, reload]);
+  }, [years, status, applied, reload]);
 
   // Busca enquanto digita: aplica o que está digitado 250 ms depois da última tecla.
   useEffect(() => {
@@ -71,7 +92,7 @@ export default function IdeaListPage() {
   }
 
   function clear() {
-    const cleared = { ...EMPTY_FILTERS, year: DEFAULT_YEAR };
+    const cleared = { ...EMPTY_FILTERS, year: years?.[0] ?? "" };
     setDraft(cleared);
     setApplied(cleared);
   }
@@ -127,7 +148,7 @@ export default function IdeaListPage() {
                 <label htmlFor="f-year" className="field-label">Ano</label>
                 <select id="f-year" value={draft.year} onChange={set("year")} className="field-input">
                   <option value="">Todos</option>
-                  {yearOptions().map((y) => (
+                  {(years ?? []).map((y) => (
                     <option key={y} value={y}>{y}</option>
                   ))}
                 </select>

@@ -232,6 +232,7 @@ export interface IdeaSummary {
   weeks: { start: string; total: number }[]; // da mais antiga para a atual
   months: { start: string; total: number }[];
   topAuthors: { authorRe: string; total: number }[]; // ranking do mês atual
+  years: number[]; // anos que têm fichas (data da ficha), do mais recente para o mais antigo
 }
 
 const SUMMARY_WEEKS = 12;
@@ -241,7 +242,10 @@ const SUMMARY_TOP_AUTHORS = 5;
 // Só fichas ativas, agrupadas pela data da ficha (idea_date). Semanas começam na segunda.
 // Períodos sem ideias aparecem com total 0, para o gráfico não ter buracos.
 export async function getSummary(): Promise<IdeaSummary> {
-  const [head, weeks, months, authors] = await Promise.all([
+  const [years, head, weeks, months, authors] = await Promise.all([
+    pool.query<{ year: number }>(
+      "SELECT DISTINCT extract(year FROM idea_date)::int AS year FROM ideas ORDER BY year DESC",
+    ),
     pool.query<{ week_start: string; month_start: string; total: number; this_week: number; this_month: number }>(
       `SELECT date_trunc('week', current_date)::date AS week_start,
               date_trunc('month', current_date)::date AS month_start,
@@ -289,5 +293,6 @@ export async function getSummary(): Promise<IdeaSummary> {
     weeks: weeks.rows,
     months: months.rows,
     topAuthors: authors.rows.map((r) => ({ authorRe: r.author_re, total: r.total })),
+    years: years.rows.map((r) => r.year),
   };
 }
