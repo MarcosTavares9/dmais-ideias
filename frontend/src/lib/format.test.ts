@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { formatDate, todayIso, truncate } from "./format";
+
+describe("formatDate", () => {
+  it("converte AAAA-MM-DD para DD/MM/AAAA sem deslocar o dia", () => {
+    expect(formatDate("2026-12-28")).toBe("28/12/2026");
+    expect(formatDate("2026-01-01")).toBe("01/01/2026");
+  });
+
+  it("devolve o texto original quando não é uma data", () => {
+    expect(formatDate("abc")).toBe("abc");
+  });
+});
+
+describe("todayIso", () => {
+  it("tem o formato AAAA-MM-DD", () => {
+    expect(todayIso()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("truncate", () => {
+  it("junta espaços e quebras de linha", () => {
+    expect(truncate("a  b\n\nc", 50)).toBe("a b c");
+  });
+
+  it("corta com reticências respeitando o limite", () => {
+    const result = truncate("x".repeat(100), 10);
+    expect(result).toHaveLength(10);
+    expect(result.endsWith("…")).toBe(true);
+  });
+
+  it("não altera texto curto", () => {
+    expect(truncate("curto", 10)).toBe("curto");
+  });
+});
