@@ -94,6 +94,7 @@ Uma única tabela, `ideas` (veja o [DER](docs/der.png)):
 | `idea_date` | date | **Data da ficha** (a que está no papel) |
 | `created_at` / `updated_at` | timestamptz | Quando foi digitada e quando foi alterada |
 | `status` | text | `active`, `cancelled` ou `deleted` |
+| `status_reason` | text | Motivo informado ao cancelar ou excluir (obrigatório na tela e na API; vazio em ideias ativas e antigas) |
 
 Decisões:
 - O número vem de uma **identidade do banco**, não de `MAX(id)+1`, então não duplica em cadastros simultâneos. Falhas podem deixar lacunas na numeração; é normal.
