@@ -45,3 +45,20 @@ export function formatMonthShort(isoDate: string): string {
 export function onlyDigits(value: string): string {
   return value.replace(/\D/g, "");
 }
+
+// Período de um ano (AAAA-01-01 a AAAA-12-31) combinado com um período já informado:
+// vale sempre o intervalo mais estreito. Sem ano, devolve o período como veio.
+export function applyYear(year: string, dateFrom: string, dateTo: string): { dateFrom: string; dateTo: string } {
+  if (year === "") return { dateFrom, dateTo };
+  const start = `${year}-01-01`;
+  const end = `${year}-12-31`;
+  return {
+    dateFrom: dateFrom !== "" && dateFrom > start ? dateFrom : start,
+    dateTo: dateTo !== "" && dateTo < end ? dateTo : end,
+  };
+}
+
+// Anos oferecidos no filtro: o ano atual e o anterior.
+export function yearOptions(count = 2, now: Date = new Date()): string[] {
+  return Array.from({ length: count }, (_, i) => String(now.getFullYear() - i));
+}

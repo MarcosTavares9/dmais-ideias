@@ -158,4 +158,5 @@ docs/           DER
 - `database/seed-demo.sql` é opcional: 50 ideias fictícias (10 por mês, de agosto a dezembro de 2026) para ver o gráfico. Rode uma vez só.
 - `database/seed-demo-2025.sql` é opcional: mais 20 ideias fictícias em 2025, para mostrar o gráfico "Por ano". Rode uma vez só.
 - `database/seed-demo-2026-jan-jul.sql` é opcional: 22 ideias fictícias de janeiro a julho de 2026, para completar o ano. Rode uma vez só.
+- **Seeds de demonstração e numeração:** o número segue a ordem de cadastro, e dentro de cada seed as linhas não estão em ordem de data. Para o Nº 1 ser a ficha mais antiga e os números crescerem até dezembro de 2026, rode (sem o `seed.sql`) `seed-demo-2025.sql`, `seed-demo-2026-jan-jul.sql` e `seed-demo.sql`, e por último `database/renumerar-por-data-da-ficha.sql`, que renumera pela data da ficha (leia o aviso no arquivo; só para dados de demonstração).
 - `database/migrate-ideas-uid.sql` serve apenas a quem tem a versão antiga da tabela (com `id`). Instalações novas usam só o `schema.sql`.

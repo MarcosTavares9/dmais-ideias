@@ -4,14 +4,16 @@
   @apply space-y-5;
 
   // No celular: RE e data da ficha em linha cheia, "de" e "até" lado a lado.
+  // Ordem: RE, Data da ficha, Período de, até, Ano. No celular, "de" e "até" dividem a linha.
   &__filters-grid {
-    @apply grid grid-cols-2 gap-3 lg:grid-cols-4;
+    @apply grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-[1.2fr_1fr_1fr_1fr_0.7fr];
 
     > div {
       @apply col-span-2 sm:col-span-1;
     }
 
-    > div:nth-child(n + 3) {
+    > div:nth-child(3),
+    > div:nth-child(4) {
       @apply col-span-1;
     }
   }

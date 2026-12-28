@@ -4,13 +4,15 @@ import PageHeading from "../components/PageHeading";
 import StatusBadge from "../components/StatusBadge";
 import { useLayout } from "../components/Layout";
 import { Alert, Button, Card, Loading } from "../components/ui";
-import { formatDate, onlyDigits, truncate } from "../lib/format";
+import { applyYear, formatDate, onlyDigits, truncate, yearOptions } from "../lib/format";
 import { DEFAULT_SORT, SORT_LABELS, sortIdeas, type Sort, type SortKey } from "../lib/ideaSort";
 import { PAGE_SIZE, PAGE_SIZES, pageWindow, paginate } from "../lib/pagination";
 import { isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
 import "./IdeaListPage.scss";
 
-const EMPTY_FILTERS = { authorRe: "", ideaDate: "", dateFrom: "", dateTo: "" };
+const EMPTY_FILTERS = { authorRe: "", ideaDate: "", dateFrom: "", dateTo: "", year: "" };
+// Ao abrir a lista, mostra só o ano atual ("Todos" no seletor mostra tudo).
+const DEFAULT_YEAR = String(new Date().getFullYear());
 type Filters = typeof EMPTY_FILTERS;
 const sameFilters = (a: Filters, b: Filters) => (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
 
@@ -25,7 +27,11 @@ export default function IdeaListPage() {
   const { openNewIdea } = useLayout();
   const [params] = useSearchParams();
   // O ranking da home leva para cá já com o RE preenchido (?authorRe=...).
-  const initial: Filters = { ...EMPTY_FILTERS, authorRe: params.get("authorRe") ?? "" };
+  const initial: Filters = {
+    ...EMPTY_FILTERS,
+    authorRe: params.get("authorRe") ?? "",
+    year: params.has("authorRe") ? "" : DEFAULT_YEAR, // vindo do ranking, mostra todos os anos
+  };
 
   const [status, setStatus] = useState<IdeaStatus>("active");
   const [draft, setDraft] = useState<Filters>(initial); // o que está digitado
@@ -43,7 +49,8 @@ export default function IdeaListPage() {
   useEffect(() => {
     const controller = new AbortController();
     setError(null);
-    searchIdeas({ status, ...applied }, controller.signal)
+    const { year, dateFrom, dateTo, ...rest } = applied;
+    searchIdeas({ status, ...rest, ...applyYear(year, dateFrom, dateTo) }, controller.signal)
       .then(setIdeas)
       .catch((e: unknown) => {
         if (isApiError(e) && e.kind === "aborted") return;
@@ -64,8 +71,9 @@ export default function IdeaListPage() {
   }
 
   function clear() {
-    setDraft(EMPTY_FILTERS);
-    setApplied(EMPTY_FILTERS);
+    const cleared = { ...EMPTY_FILTERS, year: DEFAULT_YEAR };
+    setDraft(cleared);
+    setApplied(cleared);
   }
 
   const set = (key: keyof Filters) => (e: { target: { value: string } }) =>
@@ -114,6 +122,15 @@ export default function IdeaListPage() {
               <div>
                 <label htmlFor="f-to" className="field-label">até</label>
                 <input id="f-to" type="date" value={draft.dateTo} onChange={set("dateTo")} className="field-input" />
+              </div>
+              <div>
+                <label htmlFor="f-year" className="field-label">Ano</label>
+                <select id="f-year" value={draft.year} onChange={set("year")} className="field-input">
+                  <option value="">Todos</option>
+                  {yearOptions().map((y) => (
+                    <option key={y} value={y}>{y}</option>
+                  ))}
+                </select>
               </div>
             </div>
             <div className="idea-list__filter-actions">
