@@ -1,0 +1,7 @@
+# Segredos e arquivos locais - nunca versionar
+.env
+.env.*
+!.env.example
+*.env.local
+node_modules/
+dist/

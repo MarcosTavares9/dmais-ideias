@@ -1,0 +1,19 @@
+digraph DER {
+  graph [bgcolor="white", pad="0.4", fontname="Helvetica", label=<<B>D+Ideias | Modelo de dados (PostgreSQL)</B><BR/><FONT POINT-SIZE="11">A ficha identifica o autor pelo RE. O cadastro de colaboradores fica fora do MVP.</FONT>>, labelloc="t", fontsize=16];
+  node  [shape=plaintext, fontname="Helvetica"];
+
+  ideas [label=<
+    <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#334155">
+      <TR><TD COLSPAN="4" BGCOLOR="#1e3a5f"><FONT COLOR="white" POINT-SIZE="15"><B>ideas</B></FONT></TD></TR>
+      <TR BGCOLOR="#e2e8f0"><TD><B>Coluna</B></TD><TD><B>Tipo</B></TD><TD><B>Chave</B></TD><TD><B>Restrições</B></TD></TR>
+      <TR><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT">INTEGER</TD><TD>PK</TD><TD ALIGN="LEFT">IDENTITY (GENERATED ALWAYS), NOT NULL</TD></TR>
+      <TR><TD ALIGN="LEFT">author_re</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, CHECK apenas dígitos</TD></TR>
+      <TR><TD ALIGN="LEFT">improvement_area</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, CHECK exige conteúdo além de espaços</TD></TR>
+      <TR><TD ALIGN="LEFT">current_process</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, CHECK exige conteúdo além de espaços</TD></TR>
+      <TR><TD ALIGN="LEFT">proposed_improvement</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, CHECK exige conteúdo além de espaços</TD></TR>
+      <TR><TD ALIGN="LEFT">expected_benefit</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, CHECK exige conteúdo além de espaços</TD></TR>
+      <TR><TD ALIGN="LEFT">idea_date</TD><TD ALIGN="LEFT">DATE</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, CHECK data finita (data da ficha)</TD></TR>
+      <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, DEFAULT now() (momento do cadastro)</TD></TR>
+      <TR><TD COLSPAN="4" ALIGN="LEFT" BGCOLOR="#f1f5f9"><FONT POINT-SIZE="10">Índices: idx_ideas_author_re (author_re) • idx_ideas_idea_date (idea_date DESC)</FONT></TD></TR>
+    </TABLE>>];
+}
