@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
+import { createIdea } from "../services/api";
+import IdeaFormModal from "./IdeaFormModal";
 
 // Ícones simples em SVG (sem biblioteca), herdam a cor do texto.
 const icon = (path: ReactNode) => (
@@ -12,8 +14,18 @@ const icon = (path: ReactNode) => (
 const navItems = [
   { to: "/", label: "Início", end: true, icon: icon(<><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></>) },
   { to: "/ideas", label: "Ideias", end: true, icon: icon(<><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></>) },
-  { to: "/ideas/new", label: "Nova ideia", end: true, icon: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>) },
 ] as const;
+
+const newIdeaIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>);
+
+// Contexto que o Layout oferece às páginas: abrir o cadastro de ideia (um modal).
+export interface LayoutContext {
+  openNewIdea: () => void;
+}
+
+export function useLayout(): LayoutContext {
+  return useOutletContext<LayoutContext>();
+}
 
 function navClass({ isActive }: { isActive: boolean }): string {
   const base = "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors";
@@ -51,7 +63,9 @@ function Brand() {
 
 export default function Layout() {
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Fecha o menu ao trocar de página e ao apertar Esc (no celular ele é uma gaveta).
   useEffect(() => setOpen(false), [location.pathname]);
@@ -122,6 +136,17 @@ export default function Layout() {
               {item.label}
             </NavLink>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setCreating(true);
+            }}
+            className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-sky-300 transition-colors hover:bg-navy-800 hover:text-white"
+          >
+            {newIdeaIcon}
+            Nova ideia
+          </button>
         </nav>
 
         <p className="border-t border-navy-800 px-5 py-4 text-xs text-sky-300/80">
@@ -131,9 +156,22 @@ export default function Layout() {
 
       <main id="conteudo" className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:ml-64 lg:px-10 lg:py-10">
         <div className="mx-auto w-full max-w-6xl">
-          <Outlet />
+          <Outlet context={{ openNewIdea: () => setCreating(true) } satisfies LayoutContext} />
         </div>
       </main>
+
+      {creating ? (
+        <IdeaFormModal
+          title="Nova ideia"
+          submitLabel="Cadastrar ideia"
+          onSubmit={(input, confirmUid) => createIdea(input, undefined, confirmUid)}
+          onSaved={(idea) => {
+            setCreating(false);
+            navigate(`/ideas/${idea.uid}`, { state: { notice: `Ficha nº ${idea.ideaNumber} cadastrada.` } });
+          }}
+          onClose={() => setCreating(false)}
+        />
+      ) : null}
     </div>
   );
 }

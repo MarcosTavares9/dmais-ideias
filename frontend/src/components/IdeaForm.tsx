@@ -57,9 +57,17 @@ interface IdeaFormProps {
   onSubmit: (input: CreateIdeaInput, confirmUid?: string) => Promise<Idea>;
   onSaved: (idea: Idea) => void;
   onCancel: () => void;
+  bare?: boolean; // sem moldura própria, para uso dentro de um modal
 }
 
-export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, onSaved, onCancel }: IdeaFormProps) {
+export default function IdeaForm({
+  initial = EMPTY_IDEA,
+  submitLabel,
+  onSubmit,
+  onSaved,
+  onCancel,
+  bare = false,
+}: IdeaFormProps) {
   const [values, setValues] = useState<CreateIdeaInput>(initial);
   const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -108,7 +116,7 @@ export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, 
   const labelClass = "block text-sm font-semibold text-navy-900";
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-xl border border-steel-100 bg-white p-4 shadow-sm sm:p-6">
+    <form onSubmit={handleSubmit} noValidate className={bare ? "space-y-5" : "space-y-5 rounded-xl border border-steel-100 bg-white p-4 shadow-sm sm:p-6"}>
       {formError ? <Alert kind="error">{formError}</Alert> : null}
 
       <div className="grid gap-5 sm:grid-cols-2">

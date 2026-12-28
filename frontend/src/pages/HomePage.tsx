@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import BarChart from "../components/BarChart";
 import PageHeading from "../components/PageHeading";
-import { Alert, Button, ButtonLink, Card, Loading } from "../components/ui";
+import { useLayout } from "../components/Layout";
+import { Alert, Button, Card, Loading } from "../components/ui";
 import { formatDate, formatDayMonth, formatMonthShort, truncate } from "../lib/format";
 import { getSummary, isApiError, searchIdeas, type Idea, type IdeaSummary } from "../services/api";
 
@@ -41,7 +42,8 @@ export default function HomePage() {
     return () => controller.abort();
   }, [reload]);
 
-  const newIdea = <ButtonLink to="/ideas/new" variant="primary">Nova ideia</ButtonLink>;
+  const { openNewIdea } = useLayout();
+  const newIdea = <Button variant="primary" onClick={openNewIdea}>Nova ideia</Button>;
 
   if (error) {
     return (

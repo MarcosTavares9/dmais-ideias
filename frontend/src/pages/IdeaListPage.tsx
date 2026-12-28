@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import PageHeading from "../components/PageHeading";
 import StatusBadge from "../components/StatusBadge";
-import { Alert, Button, ButtonLink, Card, Loading } from "../components/ui";
+import { useLayout } from "../components/Layout";
+import { Alert, Button, Card, Loading } from "../components/ui";
 import { formatDate, truncate } from "../lib/format";
 import { isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
 
@@ -19,6 +20,7 @@ const fieldClass = "mt-1 w-full rounded-md border border-steel-200 bg-white px-3
 const labelClass = "block text-xs font-semibold uppercase tracking-wide text-steel-600";
 
 export default function IdeaListPage() {
+  const { openNewIdea } = useLayout();
   const [params] = useSearchParams();
   // O ranking da home leva para cá já com o RE preenchido (?authorRe=...).
   const initial: Filters = { ...EMPTY_FILTERS, authorRe: params.get("authorRe") ?? "" };
@@ -61,7 +63,7 @@ export default function IdeaListPage() {
     <PageHeading
       title="Ideias"
       description="Fichas do programa D+Ideias."
-      actions={<ButtonLink to="/ideas/new" variant="primary">Nova ideia</ButtonLink>}
+      actions={<Button variant="primary" onClick={openNewIdea}>Nova ideia</Button>}
     >
       <div className="space-y-5">
         <Card>

@@ -4,7 +4,8 @@ import DuplicateDialog from "../components/DuplicateDialog";
 import Modal from "../components/Modal";
 import PageHeading from "../components/PageHeading";
 import StatusBadge from "../components/StatusBadge";
-import { Alert, Button, ButtonLink, Card, Loading } from "../components/ui";
+import IdeaFormModal from "../components/IdeaFormModal";
+import { Alert, Button, Card, Loading } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
 import {
   DuplicateIdeaError,
@@ -14,6 +15,7 @@ import {
   isApiError,
   isIdeaUid,
   restoreIdea,
+  updateIdea,
   type Idea,
 } from "../services/api";
 import NotFoundPage from "./NotFoundPage";
@@ -62,6 +64,7 @@ export default function IdeaDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateIdeaError | null>(null);
+  const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -130,7 +133,7 @@ export default function IdeaDetailPage() {
         <div className="flex flex-wrap gap-2">
           {active ? (
             <>
-              <ButtonLink to={`/ideas/${idea.uid}/edit`}>Editar</ButtonLink>
+              <Button onClick={() => setEditing(true)}>Editar</Button>
               <Button onClick={() => setAction("cancel")}>Cancelar ideia</Button>
               <Button variant="danger" onClick={() => setAction("delete")}>Excluir</Button>
             </>
@@ -193,6 +196,28 @@ export default function IdeaDetailPage() {
           </p>
           {actionError ? <div className="mt-3"><Alert kind="error">{actionError}</Alert></div> : null}
         </Modal>
+      ) : null}
+
+      {editing ? (
+        <IdeaFormModal
+          title={`Editar ficha nº ${idea.ideaNumber}`}
+          submitLabel="Salvar alterações"
+          initial={{
+            authorRe: idea.authorRe,
+            improvementArea: idea.improvementArea,
+            currentProcess: idea.currentProcess,
+            proposedImprovement: idea.proposedImprovement,
+            expectedBenefit: idea.expectedBenefit,
+            ideaDate: idea.ideaDate,
+          }}
+          onSubmit={(input, confirmUid) => updateIdea(idea.uid, input, undefined, confirmUid)}
+          onSaved={(saved) => {
+            setIdea(saved);
+            setEditing(false);
+            setNotice("Alterações salvas.");
+          }}
+          onClose={() => setEditing(false)}
+        />
       ) : null}
 
       {duplicate ? (
