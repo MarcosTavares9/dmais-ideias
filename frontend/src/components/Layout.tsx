@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import { createIdea } from "../services/api";
 import IdeaFormModal from "./IdeaFormModal";
+import "./Layout.scss";
 
 // Ícones simples em SVG (sem biblioteca), herdam a cor do texto.
 const icon = (path: ReactNode) => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor"
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="icon" fill="none" stroke="currentColor"
        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     {path}
   </svg>
@@ -28,16 +29,13 @@ export function useLayout(): LayoutContext {
 }
 
 function navClass({ isActive }: { isActive: boolean }): string {
-  const base = "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold transition-colors";
-  return isActive
-    ? `${base} bg-brand-600 text-white shadow-sm`
-    : `${base} text-sky-300 hover:bg-navy-800 hover:text-white`;
+  return isActive ? "nav-item nav-item--active" : "nav-item";
 }
 
 function BrandMark() {
   // Alvo de círculos concêntricos, em referência ao tema visual da empresa.
   return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="h-9 w-9 shrink-0" fill="none">
+    <svg aria-hidden="true" viewBox="0 0 32 32" className="brand__mark" fill="none">
       <circle cx="16" cy="16" r="14" stroke="#8ccaf6" strokeWidth="2" />
       <circle cx="16" cy="16" r="9" stroke="#4db3f2" strokeWidth="2" />
       <circle cx="16" cy="16" r="4" fill="#ffffff" />
@@ -47,13 +45,13 @@ function BrandMark() {
 
 function Brand() {
   return (
-    <Link to="/" className="flex items-center gap-3" aria-label="D+Ideias, início">
+    <Link to="/" className="brand" aria-label="D+Ideias, início">
       <BrandMark />
-      <span className="flex flex-col leading-none">
-        <span className="text-xl font-extrabold tracking-tight text-white">
-          D<span className="text-sky-400">+</span>Ideias
+      <span className="brand__text">
+        <span className="brand__name">
+          D<span className="brand__plus">+</span>Ideias
         </span>
-        <span className="mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-sky-300">
+        <span className="brand__tagline">
           Melhoria contínua
         </span>
       </span>
@@ -77,16 +75,16 @@ export default function Layout() {
   }, [open]);
 
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="layout">
       <a
         href="#conteudo"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:font-bold"
+        className="layout__skip-link"
       >
         Ir para o conteúdo
       </a>
 
       {/* Barra superior: só no celular e no tablet */}
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-navy-900 px-4 py-3 text-white lg:hidden">
+      <header className="layout__topbar">
         <Brand />
         <button
           type="button"
@@ -94,9 +92,9 @@ export default function Layout() {
           aria-label="Abrir menu"
           aria-expanded={open}
           aria-controls="menu-lateral"
-          className="rounded-md p-2 hover:bg-navy-800"
+          className="layout__icon-button"
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor"
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="icon icon--menu" fill="none" stroke="currentColor"
                strokeWidth="2" strokeLinecap="round">
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
@@ -104,32 +102,30 @@ export default function Layout() {
       </header>
 
       {open ? (
-        <div className="fixed inset-0 z-40 bg-navy-950/60 lg:hidden" onClick={() => setOpen(false)} aria-hidden="true" />
+        <div className="layout__backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
       ) : null}
 
       {/* Sidebar: fixo no computador, gaveta no celular */}
       <aside
         id="menu-lateral"
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-navy-900 transition-transform duration-200 lg:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
-        }`}
+        className={`sidebar ${open ? "sidebar--open" : ""}`.trim()}
       >
-        <div className="flex items-center justify-between px-5 py-6">
+        <div className="sidebar__header">
           <Brand />
           <button
             type="button"
             onClick={() => setOpen(false)}
             aria-label="Fechar menu"
-            className="rounded-md p-1.5 text-sky-300 hover:bg-navy-800 lg:hidden"
+            className="sidebar__close"
           >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+            <svg aria-hidden="true" viewBox="0 0 24 24" className="icon" fill="none" stroke="currentColor"
                  strokeWidth="2" strokeLinecap="round">
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
         </div>
 
-        <nav aria-label="Principal" className="flex-1 space-y-1 px-3">
+        <nav aria-label="Principal" className="sidebar__nav">
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
               {item.icon}
@@ -142,20 +138,20 @@ export default function Layout() {
               setOpen(false);
               setCreating(true);
             }}
-            className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-sky-300 transition-colors hover:bg-navy-800 hover:text-white"
+            className="nav-item"
           >
             {newIdeaIcon}
             Nova ideia
           </button>
         </nav>
 
-        <p className="border-t border-navy-800 px-5 py-4 text-xs text-sky-300/80">
+        <p className="sidebar__footer">
           Cadastro de ideias de melhoria
         </p>
       </aside>
 
-      <main id="conteudo" className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:ml-64 lg:px-10 lg:py-10">
-        <div className="mx-auto w-full max-w-6xl">
+      <main id="conteudo" className="layout__main">
+        <div className="layout__content">
           <Outlet context={{ openNewIdea: () => setCreating(true) } satisfies LayoutContext} />
         </div>
       </main>

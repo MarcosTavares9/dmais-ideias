@@ -7,10 +7,11 @@ export interface Sort {
   dir: SortDir;
 }
 
-export const DEFAULT_SORT: Sort = { key: "ideaDate", dir: "desc" };
+// Padrão: pelo número, da ideia mais recente (maior número) para a mais antiga (1).
+export const DEFAULT_SORT: Sort = { key: "ideaNumber", dir: "desc" };
 
 export const SORT_LABELS: Record<SortKey, string> = {
-  ideaNumber: "Nº",
+  ideaNumber: "Número da ideia",
   authorRe: "RE",
   improvementArea: "O que pode ser melhorado",
   ideaDate: "Data da ficha",

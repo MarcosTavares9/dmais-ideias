@@ -4,9 +4,11 @@ import PageHeading from "../components/PageHeading";
 import StatusBadge from "../components/StatusBadge";
 import { useLayout } from "../components/Layout";
 import { Alert, Button, Card, Loading } from "../components/ui";
-import { formatDate, truncate } from "../lib/format";
+import { formatDate, onlyDigits, truncate } from "../lib/format";
 import { DEFAULT_SORT, SORT_LABELS, sortIdeas, type Sort, type SortKey } from "../lib/ideaSort";
+import { PAGE_SIZE, PAGE_SIZES, pageWindow, paginate } from "../lib/pagination";
 import { isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
+import "./IdeaListPage.scss";
 
 const EMPTY_FILTERS = { authorRe: "", ideaDate: "", dateFrom: "", dateTo: "" };
 type Filters = typeof EMPTY_FILTERS;
@@ -18,8 +20,6 @@ const STATUS_TABS: { value: IdeaStatus; label: string }[] = [
   { value: "deleted", label: "Excluídas" },
 ];
 
-const fieldClass = "mt-1 w-full rounded-md border border-steel-200 bg-white px-3 py-2";
-const labelClass = "block text-xs font-semibold uppercase tracking-wide text-steel-600";
 
 export default function IdeaListPage() {
   const { openNewIdea } = useLayout();
@@ -34,6 +34,11 @@ export default function IdeaListPage() {
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
+
+  // Mudou a situação, a busca ou a ordem: volta para a primeira página.
+  useEffect(() => setPage(1), [status, applied, sort, pageSize]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -74,6 +79,7 @@ export default function IdeaListPage() {
     );
   }
   const sorted = ideas ? sortIdeas(ideas, sort) : [];
+  const current = paginate(sorted, page, pageSize);
   const filtering = Object.values(applied).some((v) => v.trim() !== "");
 
   return (
@@ -82,42 +88,42 @@ export default function IdeaListPage() {
       description="Fichas do programa D+Ideias."
       actions={<Button variant="primary" onClick={openNewIdea}>Nova ideia</Button>}
     >
-      <div className="space-y-5">
+      <div className="idea-list">
         <Card>
           <form onSubmit={submit} aria-label="Buscar ideias">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="idea-list__filters-grid">
               <div>
-                <label htmlFor="f-re" className={labelClass}>RE do autor</label>
+                <label htmlFor="f-re" className="field-label">RE do autor</label>
                 <input
                   id="f-re"
                   inputMode="numeric"
                   placeholder="ex.: 43"
                   value={draft.authorRe}
-                  onChange={set("authorRe")}
-                  className={fieldClass}
+                  onChange={(e) => setDraft((current) => ({ ...current, authorRe: onlyDigits(e.target.value) }))}
+                  className="field-input"
                 />
               </div>
               <div>
-                <label htmlFor="f-date" className={labelClass}>Data da ficha</label>
-                <input id="f-date" type="date" value={draft.ideaDate} onChange={set("ideaDate")} className={fieldClass} />
+                <label htmlFor="f-date" className="field-label">Data da ficha</label>
+                <input id="f-date" type="date" value={draft.ideaDate} onChange={set("ideaDate")} className="field-input" />
               </div>
               <div>
-                <label htmlFor="f-from" className={labelClass}>Período de</label>
-                <input id="f-from" type="date" value={draft.dateFrom} onChange={set("dateFrom")} className={fieldClass} />
+                <label htmlFor="f-from" className="field-label">Período de</label>
+                <input id="f-from" type="date" value={draft.dateFrom} onChange={set("dateFrom")} className="field-input" />
               </div>
               <div>
-                <label htmlFor="f-to" className={labelClass}>até</label>
-                <input id="f-to" type="date" value={draft.dateTo} onChange={set("dateTo")} className={fieldClass} />
+                <label htmlFor="f-to" className="field-label">até</label>
+                <input id="f-to" type="date" value={draft.dateTo} onChange={set("dateTo")} className="field-input" />
               </div>
             </div>
-            <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <div className="idea-list__filter-actions">
               <Button onClick={clear}>Limpar</Button>
               <Button type="submit" variant="primary">Buscar</Button>
             </div>
           </form>
         </Card>
 
-        <div role="tablist" aria-label="Situação" className="flex gap-1 border-b border-steel-200">
+        <div role="tablist" aria-label="Situação" className="idea-list__tabs">
           {STATUS_TABS.map((tab) => (
             <button
               key={tab.value}
@@ -128,11 +134,7 @@ export default function IdeaListPage() {
                 setIdeas(null);
                 setStatus(tab.value);
               }}
-              className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold ${
-                status === tab.value
-                  ? "border-brand-600 text-brand-600"
-                  : "border-transparent text-steel-600 hover:text-navy-900"
-              }`}
+              className={`idea-list__tab ${status === tab.value ? "idea-list__tab--active" : ""}`.trim()}
             >
               {tab.label}
             </button>
@@ -140,7 +142,7 @@ export default function IdeaListPage() {
         </div>
 
         {error ? (
-          <div className="space-y-3">
+          <div className="idea-list__error">
             <Alert kind="error">{error}</Alert>
             <Button onClick={() => setReload((n) => n + 1)}>Tentar de novo</Button>
           </div>
@@ -153,50 +155,50 @@ export default function IdeaListPage() {
         ) : (
           <>
             <div>
-              <p className="text-sm text-steel-600" aria-live="polite">
+              <p className="idea-list__count" aria-live="polite">
                 {ideas.length} {ideas.length === 1 ? "ideia encontrada" : "ideias encontradas"}
               </p>
             </div>
 
             {/* Tabela no computador e no tablet */}
-            <div className="hidden overflow-hidden rounded-xl border border-steel-100 bg-white shadow-sm md:block">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-steel-50 text-xs uppercase tracking-wide text-steel-600">
+            <div className="idea-list__table-wrap">
+              <table className="idea-list__table">
+                <thead className="idea-list__thead">
                   <tr>
-                    {(["ideaNumber", "authorRe", "improvementArea", "ideaDate", "status"] as SortKey[]).map((key) => (
+                    {(["ideaNumber", "ideaDate", "authorRe", "improvementArea", "status"] as SortKey[]).map((key) => (
                       <th
                         key={key}
                         scope="col"
                         aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
-                        className="px-4 py-3"
+                        className="idea-list__th"
                       >
                         <button
                           type="button"
                           onClick={() => sortBy(key)}
-                          className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide hover:text-navy-900"
+                          className="idea-list__sort-button"
                         >
                           {SORT_LABELS[key]}
-                          <span aria-hidden="true" className={sort.key === key ? "text-brand-600" : "text-steel-400"}>
+                          <span aria-hidden="true" className={`idea-list__sort-icon ${sort.key === key ? "idea-list__sort-icon--active" : ""}`.trim()}>
                             {sort.key === key ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}
                           </span>
                         </button>
                       </th>
                     ))}
-                    <th className="px-4 py-3"><span className="sr-only">Ações</span></th>
+                    <th className="idea-list__th"><span className="sr-only">Ações</span></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-steel-100">
-                  {sorted.map((idea) => (
-                    <tr key={idea.uid} className="hover:bg-brand-50">
-                      <td className="whitespace-nowrap px-4 py-3 font-semibold text-navy-900">{idea.ideaNumber}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{idea.authorRe}</td>
-                      <td className="px-4 py-3">{truncate(idea.improvementArea, 80)}</td>
-                      <td className="whitespace-nowrap px-4 py-3">{formatDate(idea.ideaDate)}</td>
-                      <td className="px-4 py-3"><StatusBadge status={idea.status} /></td>
-                      <td className="px-4 py-3 text-right">
+                <tbody className="idea-list__tbody">
+                  {current.items.map((idea) => (
+                    <tr key={idea.uid} className="idea-list__row">
+                      <td className="idea-list__cell idea-list__cell--number">{idea.ideaNumber}</td>
+                      <td className="idea-list__cell idea-list__cell--nowrap">{formatDate(idea.ideaDate)}</td>
+                      <td className="idea-list__cell idea-list__cell--nowrap">{idea.authorRe}</td>
+                      <td className="idea-list__cell">{truncate(idea.improvementArea, 80)}</td>
+                      <td className="idea-list__cell"><StatusBadge status={idea.status} /></td>
+                      <td className="idea-list__cell idea-list__cell--actions">
                         <Link
                           to={`/ideas/${idea.uid}`}
-                          className="rounded-md border border-steel-200 px-3 py-1 text-xs font-semibold hover:bg-white"
+                          className="idea-list__view-link"
                           aria-label={`Ver ideia número ${idea.ideaNumber}`}
                         >
                           Ver
@@ -209,25 +211,72 @@ export default function IdeaListPage() {
             </div>
 
             {/* Cartões no celular */}
-            <ul className="space-y-3 md:hidden">
-              {sorted.map((idea) => (
+            <ul className="idea-list__cards">
+              {current.items.map((idea) => (
                 <li key={idea.uid}>
                   <Link
                     to={`/ideas/${idea.uid}`}
-                    className="block rounded-xl border border-steel-100 bg-white p-4 shadow-sm active:bg-brand-50"
+                    className="idea-list__card"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-navy-900">Nº {idea.ideaNumber}</span>
+                    <div className="idea-list__card-head">
+                      <span className="idea-list__card-number">Ideia nº {idea.ideaNumber}</span>
                       <StatusBadge status={idea.status} />
                     </div>
-                    <p className="mt-1 text-sm text-steel-800">{truncate(idea.improvementArea, 90)}</p>
-                    <p className="mt-2 text-xs text-steel-600">
+                    <p className="idea-list__card-summary">{truncate(idea.improvementArea, 90)}</p>
+                    <p className="idea-list__card-meta">
                       RE {idea.authorRe} · ficha de {formatDate(idea.ideaDate)}
                     </p>
                   </Link>
                 </li>
               ))}
             </ul>
+
+            {ideas.length > PAGE_SIZES[0] ? (
+              <nav className="pagination" aria-label="Paginação">
+                <p className="pagination__info" aria-live="polite">
+                  Mostrando {current.from}–{current.to} de {ideas.length}
+                  {current.totalPages > 1 ? ` · página ${current.page} de ${current.totalPages}` : ""}
+                </p>
+                <div className="pagination__buttons">
+                  <label className="pagination__size">
+                    Por página
+                    <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
+                      {PAGE_SIZES.map((size) => (
+                        <option key={size} value={size}>{size}</option>
+                      ))}
+                    </select>
+                  </label>
+                {current.totalPages > 1 ? (
+                  <div className="pagination__pages">
+                    <button type="button" aria-label="Primeira página" disabled={current.page === 1} onClick={() => setPage(1)}>
+                      «
+                    </button>
+                    <button type="button" aria-label="Página anterior" disabled={current.page === 1} onClick={() => setPage(current.page - 1)}>
+                      ‹
+                    </button>
+                    {pageWindow(current.page, current.totalPages).map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-label={`Página ${n}`}
+                        aria-current={n === current.page ? "page" : undefined}
+                        className={n === current.page ? "is-current" : undefined}
+                        onClick={() => setPage(n)}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                    <button type="button" aria-label="Próxima página" disabled={current.page === current.totalPages} onClick={() => setPage(current.page + 1)}>
+                      ›
+                    </button>
+                    <button type="button" aria-label="Última página" disabled={current.page === current.totalPages} onClick={() => setPage(current.totalPages)}>
+                      »
+                    </button>
+                  </div>
+                ) : null}
+                </div>
+              </nav>
+            ) : null}
           </>
         )}
       </div>

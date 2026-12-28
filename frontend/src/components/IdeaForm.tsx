@@ -6,9 +6,10 @@ import {
   type FieldError,
   type Idea,
 } from "../services/api";
-import { todayIso } from "../lib/format";
+import { onlyDigits, todayIso } from "../lib/format";
 import DuplicateDialog from "./DuplicateDialog";
 import { Alert, Button } from "./ui";
+import "./IdeaForm.scss";
 
 const MAX_TEXT = 5000;
 
@@ -23,11 +24,11 @@ export const EMPTY_IDEA: CreateIdeaInput = {
 
 type FieldName = keyof CreateIdeaInput;
 
-const TEXT_FIELDS: { name: FieldName; label: string; hint: string }[] = [
-  { name: "improvementArea", label: "O que pode ser melhorado", hint: "Qual problema ou oportunidade foi percebido." },
-  { name: "currentProcess", label: "Como é feito hoje", hint: "Descreva a situação atual." },
-  { name: "proposedImprovement", label: "Como pode ser melhorado", hint: "A sugestão do colaborador." },
-  { name: "expectedBenefit", label: "Qual é o benefício", hint: "O ganho esperado com a melhoria." },
+const TEXT_FIELDS: { name: FieldName; label: string; hint: string; step: 1 | 2 }[] = [
+  { name: "improvementArea", label: "O que pode ser melhorado", hint: "Qual problema ou oportunidade foi percebido.", step: 1 },
+  { name: "currentProcess", label: "Como é feito hoje", hint: "Descreva a situação atual.", step: 2 },
+  { name: "proposedImprovement", label: "Como pode ser melhorado", hint: "A sugestão do colaborador.", step: 2 },
+  { name: "expectedBenefit", label: "Qual é o benefício", hint: "O ganho esperado com a melhoria.", step: 2 },
 ];
 
 // Validação local só para dar retorno imediato; a API continua sendo a fonte da verdade.
@@ -41,6 +42,8 @@ function validate(values: CreateIdeaInput): Partial<Record<FieldName, string>> {
   }
   return errors;
 }
+
+const STEP1_FIELDS: FieldName[] = ["authorRe", "ideaDate", ...TEXT_FIELDS.filter((f) => f.step === 1).map((f) => f.name)];
 
 function fromApi(errors: FieldError[]): Partial<Record<FieldName, string>> {
   const result: Partial<Record<FieldName, string>> = {};
@@ -73,6 +76,8 @@ export default function IdeaForm({
   const [formError, setFormError] = useState<string | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateIdeaError | null>(null);
   const [busy, setBusy] = useState(false);
+  // No celular o formulário tem duas etapas; no computador aparece inteiro.
+  const [step, setStep] = useState<1 | 2>(1);
 
   function change(name: FieldName, value: string) {
     setValues((current) => ({ ...current, [name]: value }));
@@ -106,22 +111,39 @@ export default function IdeaForm({
     setErrors(found);
     if (Object.keys(found).length > 0) {
       setFormError("Corrija os campos indicados.");
+      if (STEP1_FIELDS.some((name) => found[name])) setStep(1);
       return;
     }
     void send();
   }
 
-  const inputClass = (name: FieldName) =>
-    `mt-1 w-full rounded-md border bg-white px-3 py-2 ${errors[name] ? "border-red-500" : "border-steel-200"}`;
-  const labelClass = "block text-sm font-semibold text-navy-900";
+  // "Próximo" (celular): confere só os campos da etapa 1 antes de avançar.
+  function next() {
+    const found = validate(values);
+    const stepErrors = Object.fromEntries(STEP1_FIELDS.filter((name) => found[name]).map((name) => [name, found[name]]));
+    setErrors(stepErrors);
+    if (Object.keys(stepErrors).length > 0) {
+      setFormError("Corrija os campos indicados.");
+      return;
+    }
+    setFormError(null);
+    setStep(2);
+  }
+
+  const stepClass = (n: 1 | 2) => `idea-form__step ${step === n ? "idea-form__step--current" : ""}`.trim();
+
+  const inputClass = (name: FieldName) => `idea-form__input ${errors[name] ? "idea-form__input--invalid" : ""}`.trim();
+  const hintClass = (name: FieldName) => `idea-form__hint ${errors[name] ? "idea-form__hint--error" : ""}`.trim();
 
   return (
-    <form onSubmit={handleSubmit} noValidate className={bare ? "space-y-5" : "space-y-5 rounded-xl border border-steel-100 bg-white p-4 shadow-sm sm:p-6"}>
+    <form onSubmit={handleSubmit} noValidate className={bare ? "idea-form" : "idea-form idea-form--card"}>
       {formError ? <Alert kind="error">{formError}</Alert> : null}
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <p className="idea-form__progress" aria-live="polite">Etapa {step} de 2</p>
+
+      <div className={`${stepClass(1)} idea-form__row`}>
         <div>
-          <label htmlFor="authorRe" className={labelClass}>
+          <label htmlFor="authorRe" className="idea-form__label">
             RE do autor
           </label>
           <input
@@ -129,17 +151,17 @@ export default function IdeaForm({
             inputMode="numeric"
             autoComplete="off"
             value={values.authorRe}
-            onChange={(e) => change("authorRe", e.target.value)}
+            onChange={(e) => change("authorRe", onlyDigits(e.target.value))}
             aria-invalid={Boolean(errors.authorRe)}
             aria-describedby="authorRe-msg"
             className={inputClass("authorRe")}
           />
-          <p id="authorRe-msg" className={`mt-1 text-xs ${errors.authorRe ? "font-semibold text-red-600" : "text-steel-600"}`}>
+          <p id="authorRe-msg" className={hintClass("authorRe")}>
             {errors.authorRe ?? "Somente números. Zeros à esquerda são mantidos."}
           </p>
         </div>
         <div>
-          <label htmlFor="ideaDate" className={labelClass}>
+          <label htmlFor="ideaDate" className="idea-form__label">
             Data da ficha
           </label>
           <input
@@ -151,10 +173,10 @@ export default function IdeaForm({
             aria-describedby="ideaDate-msg"
             className={inputClass("ideaDate")}
           />
-          <p id="ideaDate-msg" className={`mt-1 text-xs ${errors.ideaDate ? "font-semibold text-red-600" : "text-steel-600"}`}>
+          <p id="ideaDate-msg" className={hintClass("ideaDate")}>
             {errors.ideaDate ?? "A data escrita na ficha de papel."}{" "}
             {values.ideaDate === "" ? (
-              <button type="button" className="text-brand-600 underline" onClick={() => change("ideaDate", todayIso())}>
+              <button type="button" className="idea-form__link-button" onClick={() => change("ideaDate", todayIso())}>
                 Usar hoje
               </button>
             ) : null}
@@ -162,31 +184,48 @@ export default function IdeaForm({
         </div>
       </div>
 
-      {TEXT_FIELDS.map(({ name, label, hint }) => (
-        <div key={name}>
-          <label htmlFor={name} className={labelClass}>
-            {label}
-          </label>
-          <textarea
-            id={name}
-            rows={4}
-            value={values[name]}
-            onChange={(e) => change(name, e.target.value)}
-            aria-invalid={Boolean(errors[name])}
-            aria-describedby={`${name}-msg`}
-            className={inputClass(name)}
-          />
-          <p id={`${name}-msg`} className={`mt-1 text-xs ${errors[name] ? "font-semibold text-red-600" : "text-steel-600"}`}>
-            {errors[name] ?? `${hint} (${values[name].length}/${MAX_TEXT})`}
-          </p>
-        </div>
-      ))}
+      <div className="idea-form__texts">
+        {TEXT_FIELDS.map(({ name, label, hint, step: fieldStep }) => (
+          <div key={name} className={`${stepClass(fieldStep)} ${fieldStep === 1 || name === "expectedBenefit" ? "idea-form__full" : ""}`.trim()}>
+            <label htmlFor={name} className="idea-form__label">
+              {label}
+            </label>
+            <textarea
+              id={name}
+              rows={3}
+              value={values[name]}
+              onChange={(e) => change(name, e.target.value)}
+              aria-invalid={Boolean(errors[name])}
+              aria-describedby={`${name}-msg`}
+              className={inputClass(name)}
+            />
+            <p id={`${name}-msg`} className={hintClass(name)}>
+              {errors[name] ?? `${hint} (${values[name].length}/${MAX_TEXT})`}
+            </p>
+          </div>
+        ))}
+      </div>
 
-      <div className="flex flex-col-reverse gap-2 border-t border-steel-100 pt-4 sm:flex-row sm:justify-end">
-        <Button onClick={onCancel} disabled={busy}>
+      <div className="idea-form__actions">
+        {step === 2 ? (
+          <Button className="idea-form__mobile-only" onClick={() => setStep(1)} disabled={busy}>
+            Voltar
+          </Button>
+        ) : null}
+        <Button className={step === 2 ? "idea-form__desktop-only" : ""} onClick={onCancel} disabled={busy}>
           Cancelar
         </Button>
-        <Button type="submit" variant="primary" disabled={busy}>
+        {step === 1 ? (
+          <Button className="idea-form__mobile-only" variant="primary" onClick={next}>
+            Próximo
+          </Button>
+        ) : null}
+        <Button
+          type="submit"
+          variant="primary"
+          className={step === 1 ? "idea-form__desktop-only" : ""}
+          disabled={busy}
+        >
           {busy && !duplicate ? "Salvando…" : submitLabel}
         </Button>
       </div>

@@ -1,0 +1,64 @@
+@reference "../index.css";
+
+.idea-detail {
+  @apply space-y-4;
+
+  &__error {
+    @apply space-y-3;
+  }
+
+  &__link {
+    @apply text-brand-600 underline;
+  }
+
+  &__actions {
+    @apply flex flex-wrap gap-2;
+  }
+
+  // Motivo do cancelamento ou da exclusão, dentro do aviso.
+  &__reason {
+    @apply mt-1 whitespace-pre-wrap break-words;
+  }
+
+  &__card-head {
+    @apply mb-5 flex items-center gap-3;
+  }
+
+  &__fields {
+    @apply space-y-5;
+  }
+
+  &__fields-row {
+    @apply grid gap-5 sm:grid-cols-3;
+  }
+
+  &__fields-rest {
+    @apply space-y-5 border-t border-steel-100 pt-5;
+  }
+
+  &__label {
+    @apply text-xs font-semibold uppercase tracking-wide text-steel-600;
+  }
+
+  &__value {
+    @apply mt-1 whitespace-pre-wrap break-words text-steel-900;
+  }
+
+  // Botão de voltar, acima do cartão: com borda e fundo para parecer clicável.
+  &__back {
+    @apply inline-flex items-center gap-2 self-start rounded-md border border-brand-600 bg-white px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50;
+  }
+
+  // Campo do motivo, no modal.
+  &__reason-field {
+    @apply mt-4;
+  }
+
+  &__reason-counter {
+    @apply mt-1 text-xs text-steel-600;
+  }
+
+  &__modal-error {
+    @apply mt-3;
+  }
+}

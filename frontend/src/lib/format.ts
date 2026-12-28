@@ -40,3 +40,8 @@ export function formatMonthShort(isoDate: string): string {
   const name = MONTHS[Number(month) - 1];
   return year && name ? `${name}/${year.slice(2)}` : isoDate;
 }
+
+// Mantém só os dígitos (campo de RE: letras e símbolos digitados ou colados são descartados).
+export function onlyDigits(value: string): string {
+  return value.replace(/\D/g, "");
+}

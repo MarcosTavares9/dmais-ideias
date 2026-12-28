@@ -1,3 +1,5 @@
+import "./BarChart.scss";
+
 export interface BarDatum {
   label: string;
   value: number;
@@ -16,49 +18,43 @@ export default function BarChart({ data, description, highlightLast = true, onSe
   const max = Math.max(1, ...data.map((d) => d.value));
 
   return (
-    <figure>
-      <div
-        role={onSelect ? "group" : "img"}
-        aria-label={description}
-        className="flex h-48 items-end gap-1.5 border-b border-steel-200 sm:gap-2"
-      >
+    <figure className="bar-chart">
+      <div role={onSelect ? "group" : "img"} aria-label={description} className="bar-chart__bars">
         {data.map((d, index) => {
           const current = highlightLast && index === data.length - 1;
           const height = d.value === 0 ? 0 : Math.max(4, (d.value / max) * 100);
           const content = (
             <>
-              <span className={`mb-1 text-xs font-semibold ${d.value === 0 ? "text-steel-400" : "text-navy-900"}`}>
-                {d.value}
-              </span>
+              <span className={`bar-chart__value ${d.value === 0 ? "bar-chart__value--zero" : ""}`}>{d.value}</span>
               <div
                 style={{ height: `${height}%` }}
-                className={`w-full rounded-t-md transition-all ${current ? "bg-brand-600" : "bg-sky-300"} ${
-                  onSelect ? "group-hover:bg-brand-500" : ""
-                }`}
+                className={`bar-chart__bar ${current ? "bar-chart__bar--current" : ""}`}
               />
             </>
           );
-          const box = "flex h-full min-w-0 flex-1 flex-col justify-end text-center";
           return onSelect ? (
             <button
               key={`${d.label}-${index}`}
               type="button"
               onClick={() => onSelect(index)}
               aria-label={`${d.label}: ${d.value} ${d.value === 1 ? "ideia" : "ideias"}. Ver detalhes`}
-              className={`group cursor-pointer rounded-t-md focus-visible:outline-2 focus-visible:outline-brand-600 ${box}`}
+              className="bar-chart__column bar-chart__column--button"
             >
               {content}
             </button>
           ) : (
-            <div key={`${d.label}-${index}`} className={box}>
+            <div key={`${d.label}-${index}`} className="bar-chart__column">
               {content}
             </div>
           );
         })}
       </div>
-      <div className="mt-1.5 flex gap-1.5 sm:gap-2" aria-hidden="true">
+      <div className="bar-chart__labels" aria-hidden="true">
         {data.map((d, index) => (
-          <span key={`${d.label}-${index}`} className="min-w-0 flex-1 truncate text-center text-[0.65rem] text-steel-600 sm:text-xs">
+          <span
+            key={`${d.label}-${index}`}
+            className={`bar-chart__label ${(data.length - 1 - index) % 2 === 1 ? "bar-chart__label--minor" : ""}`.trim()}
+          >
             {d.label}
           </span>
         ))}

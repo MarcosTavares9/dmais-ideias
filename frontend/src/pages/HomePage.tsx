@@ -7,6 +7,7 @@ import { Alert, Button, Card, Loading } from "../components/ui";
 import { formatDate, formatDayMonth, formatMonthShort, truncate } from "../lib/format";
 import { addDays, daysOfWeek, monthRange, monthsOfYear, rankAuthors, weeksOfMonth, yearsOf, type Bucket } from "../lib/periods";
 import { getSummary, isApiError, searchIdeas, type Idea, type IdeaSummary } from "../services/api";
+import "./HomePage.scss";
 
 type Period = "weeks" | "months" | "years";
 // Detalhar: de um ano para seus meses, de um mês para suas semanas e de uma semana para seus dias.
@@ -18,9 +19,9 @@ const monthTitle = (iso: string) => `${MONTH_NAMES[Number(iso.slice(5, 7)) - 1] 
 function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
   return (
     <Card>
-      <p className="text-sm font-medium text-steel-600">{label}</p>
-      <p className="mt-1 text-4xl font-extrabold text-navy-900">{value}</p>
-      {hint ? <p className="mt-1 text-xs text-steel-600">{hint}</p> : null}
+      <p className="stat__label">{label}</p>
+      <p className="stat__value">{value}</p>
+      {hint ? <p className="stat__hint">{hint}</p> : null}
     </Card>
   );
 }
@@ -80,8 +81,8 @@ export default function HomePage() {
 
   if (error) {
     return (
-      <PageHeading title="Início" actions={newIdea}>
-        <div className="space-y-3">
+      <PageHeading title="Bem-vindo ao D+Ideias" actions={newIdea}>
+        <div className="home__error">
           <Alert kind="error">{error}</Alert>
           <Button onClick={() => setReload((n) => n + 1)}>Tentar de novo</Button>
         </div>
@@ -90,7 +91,7 @@ export default function HomePage() {
   }
   if (!summary) {
     return (
-      <PageHeading title="Início" actions={newIdea}>
+      <PageHeading title="Bem-vindo ao D+Ideias" actions={newIdea}>
         <Loading />
       </PageHeading>
     );
@@ -150,24 +151,24 @@ export default function HomePage() {
 
   return (
     <PageHeading
-      title="Início"
-      description="Ideias cadastradas por semana e por mês, pela data da ficha."
+      title="Bem-vindo ao D+Ideias"
+      description="Acompanhe as ideias de melhoria: quantas chegaram, quando e quem mais contribui."
       actions={newIdea}
     >
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-3">
+      <div className="home">
+        <div className="home__stats">
           <Stat label="Ideias ativas" value={summary.totalActive} hint="no total" />
           <Stat label="Esta semana" value={summary.thisWeek} hint={`desde ${formatDate(summary.weekStart)}`} />
           <Stat label="Este mês" value={summary.thisMonth} hint={`desde ${formatDate(summary.monthStart)}`} />
         </div>
 
         <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-navy-900">{title}</h2>
+          <div className="home__chart-head">
+            <h2 className="home__title">{title}</h2>
             {current ? (
               <Button onClick={() => setTrail((t) => t.slice(0, -1))}>← Voltar</Button>
             ) : (
-            <div role="group" aria-label="Período do gráfico" className="inline-flex rounded-md border border-steel-200 p-0.5">
+            <div role="group" aria-label="Período do gráfico" className="home__toggle">
               {(["weeks", "months", "years"] as const).map((p) => (
                 <button
                   key={p}
@@ -177,9 +178,7 @@ export default function HomePage() {
                     setPeriod(p);
                     setTrail([]);
                   }}
-                  className={`rounded px-3 py-1 text-sm font-semibold ${
-                    period === p ? "bg-brand-600 text-white" : "text-steel-600 hover:bg-steel-100"
-                  }`}
+                  className={`home__toggle-button ${period === p ? "home__toggle-button--active" : ""}`.trim()}
                 >
                   {p === "weeks" ? "Por semana" : p === "months" ? "Por mês" : "Por ano"}
                 </button>
@@ -199,32 +198,32 @@ export default function HomePage() {
               {...(current?.kind === "week" ? {} : { onSelect: select })}
             />
           )}
-          <p className="mt-3 text-xs text-steel-600">{hint}</p>
+          <p className="home__chart-hint">{hint}</p>
         </Card>
 
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="home__panels">
           <Card>
-            <h2 className="text-lg font-bold text-navy-900">{rankTitle}</h2>
-            <p className="text-xs text-steel-600">{rankHint}</p>
+            <h2 className="home__title">{rankTitle}</h2>
+            <p className="home__subtitle">{rankHint}</p>
             {scoped && !detail ? (
-              <p className="mt-4 text-sm text-steel-600">Carregando…</p>
+              <p className="home__empty">Carregando…</p>
             ) : ranking.length === 0 ? (
-              <p className="mt-4 text-sm text-steel-600">Nenhuma ideia neste período.</p>
+              <p className="home__empty">Nenhuma ideia neste período.</p>
             ) : (
-              <ol className="mt-4 space-y-3">
+              <ol className="home__rank-list">
                 {ranking.map((author, index) => (
                   <li key={author.authorRe}>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="font-semibold text-navy-900">
+                    <div className="home__rank-row">
+                      <span className="home__rank-name">
                         {index + 1}º · RE {author.authorRe}
                       </span>
-                      <Link to={`/ideas?authorRe=${author.authorRe}`} className="text-brand-600 hover:underline">
+                      <Link to={`/ideas?authorRe=${author.authorRe}`} className="home__rank-link">
                         {author.total} {author.total === 1 ? "ideia" : "ideias"}
                       </Link>
                     </div>
-                    <div className="mt-1 h-2 rounded-full bg-steel-100">
+                    <div className="home__rank-track">
                       <div
-                        className="h-2 rounded-full bg-brand-600"
+                        className="home__rank-fill"
                         style={{ width: `${(author.total / top) * 100}%` }}
                       />
                     </div>
@@ -235,21 +234,21 @@ export default function HomePage() {
           </Card>
 
           <Card>
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-lg font-bold text-navy-900">Ideias desta semana</h2>
-              <Link to="/ideas" className="text-sm text-brand-600 hover:underline">Ver todas</Link>
+            <div className="home__week-head">
+              <h2 className="home__title">Ideias desta semana</h2>
+              <Link to="/ideas" className="home__week-all">Ver todas</Link>
             </div>
             {week === null ? (
-              <p className="mt-4 text-sm text-steel-600">Carregando…</p>
+              <p className="home__empty">Carregando…</p>
             ) : week.length === 0 ? (
-              <p className="mt-4 text-sm text-steel-600">Nenhuma ideia nesta semana ainda.</p>
+              <p className="home__empty">Nenhuma ideia nesta semana ainda.</p>
             ) : (
-              <ul className="mt-3 divide-y divide-steel-100">
-                {week.slice(0, 6).map((idea) => (
-                  <li key={idea.uid}>
-                    <Link to={`/ideas/${idea.uid}`} className="block py-2.5 hover:bg-steel-50">
-                      <p className="text-sm font-semibold text-navy-900">{truncate(idea.improvementArea, 70)}</p>
-                      <p className="text-xs text-steel-600">
+              <ul className="home__week-list">
+                {week.slice(0, 6).map((idea, index) => (
+                  <li key={idea.uid} className={index >= 3 ? "home__week-extra" : undefined}>
+                    <Link to={`/ideas/${idea.uid}`} className="home__week-item">
+                      <p className="home__week-title">{truncate(idea.improvementArea, 70)}</p>
+                      <p className="home__week-meta">
                         RE {idea.authorRe} · ficha de {formatDate(idea.ideaDate)}
                       </p>
                     </Link>

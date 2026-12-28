@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, todayIso, truncate } from "./format";
+import { formatDate, todayIso, truncate, onlyDigits } from "./format";
 
 describe("formatDate", () => {
   it("converte AAAA-MM-DD para DD/MM/AAAA sem deslocar o dia", () => {
@@ -40,5 +40,13 @@ describe("formatDayMonth e formatMonthShort", () => {
     expect(formatDayMonth("2026-12-28")).toBe("28/12");
     expect(formatMonthShort("2026-12-01")).toBe("dez/26");
     expect(formatMonthShort("2026-01-01")).toBe("jan/26");
+  });
+});
+
+describe("onlyDigits", () => {
+  it("descarta letras e símbolos e mantém os zeros à esquerda", () => {
+    expect(onlyDigits("00a4-2 b")).toBe("0042");
+    expect(onlyDigits("abc")).toBe("");
+    expect(onlyDigits("000542")).toBe("000542");
   });
 });

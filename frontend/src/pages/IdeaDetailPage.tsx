@@ -19,6 +19,7 @@ import {
   type Idea,
 } from "../services/api";
 import NotFoundPage from "./NotFoundPage";
+import "./IdeaDetailPage.scss";
 
 type Action = "cancel" | "delete" | "restore";
 
@@ -46,8 +47,8 @@ const ACTIONS: Record<Action, { title: string; text: string; button: string; dan
 function Field({ label, children }: { label: string; children: string }) {
   return (
     <div>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-steel-600">{label}</dt>
-      <dd className="mt-1 whitespace-pre-wrap break-words text-steel-900">{children}</dd>
+      <dt className="idea-detail__label">{label}</dt>
+      <dd className="idea-detail__value">{children}</dd>
     </div>
   );
 }
@@ -86,9 +87,9 @@ export default function IdeaDetailPage() {
   if (!isIdeaUid(uid)) return <NotFoundPage />;
   if (error) {
     return (
-      <div className="space-y-3">
+      <div className="idea-detail__error">
         <Alert kind="error">{error}</Alert>
-        <Link to="/ideas" className="text-brand-600 underline">Voltar para a lista</Link>
+        <Link to="/ideas" className="idea-detail__link">Voltar para a lista</Link>
       </div>
     );
   }
@@ -139,7 +140,7 @@ export default function IdeaDetailPage() {
       title={`Ficha nº ${idea.ideaNumber}`}
       description="Dados da ficha cadastrada."
       actions={
-        <div className="flex flex-wrap gap-2">
+        <div className="idea-detail__actions">
           {active ? (
             <>
               <Button onClick={() => setEditing(true)}>Editar</Button>
@@ -152,12 +153,13 @@ export default function IdeaDetailPage() {
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="idea-detail">
+        <Link to="/ideas" className="idea-detail__back">← Voltar para a lista de ideias</Link>
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {!active ? (
           <Alert kind="info">
             <p>Esta ideia está {idea.status === "cancelled" ? "cancelada" : "excluída"}. Para editá-la, restaure-a primeiro.</p>
-            <p className="mt-1 whitespace-pre-wrap break-words">
+            <p className="idea-detail__reason">
               <strong>Motivo {idea.status === "cancelled" ? "do cancelamento" : "da exclusão"}:</strong>{" "}
               {idea.statusReason ?? "sem motivo registrado (ficha anterior a este campo)."}
             </p>
@@ -165,16 +167,16 @@ export default function IdeaDetailPage() {
         ) : null}
 
         <Card>
-          <div className="mb-5 flex items-center gap-3">
+          <div className="idea-detail__card-head">
             <StatusBadge status={idea.status} />
           </div>
-          <dl className="space-y-5">
-            <div className="grid gap-5 sm:grid-cols-3">
+          <dl className="idea-detail__fields">
+            <div className="idea-detail__fields-row">
               <Field label="RE do autor">{idea.authorRe}</Field>
               <Field label="Data da ficha">{formatDate(idea.ideaDate)}</Field>
               <Field label="Digitada em">{formatDateTime(idea.createdAt)}</Field>
             </div>
-            <div className="space-y-5 border-t border-steel-100 pt-5">
+            <div className="idea-detail__fields-rest">
               <Field label="O que pode ser melhorado">{idea.improvementArea}</Field>
               <Field label="Como é feito hoje">{idea.currentProcess}</Field>
               <Field label="Como pode ser melhorado">{idea.proposedImprovement}</Field>
@@ -184,7 +186,6 @@ export default function IdeaDetailPage() {
           </dl>
         </Card>
 
-        <Link to="/ideas" className="inline-block text-brand-600 hover:underline">← Voltar para a lista</Link>
       </div>
 
       {action ? (
@@ -208,8 +209,8 @@ export default function IdeaDetailPage() {
             Ficha nº {idea.ideaNumber}. {ACTIONS[action].text}
           </p>
           {needsReason ? (
-            <div className="mt-4">
-              <label htmlFor="reason" className="block text-xs font-semibold uppercase tracking-wide text-steel-600">
+            <div className="idea-detail__reason-field">
+              <label htmlFor="reason" className="field-label">
                 {action === "cancel" ? "Motivo do cancelamento" : "Motivo da exclusão"} (obrigatório)
               </label>
               <textarea
@@ -220,12 +221,12 @@ export default function IdeaDetailPage() {
                 rows={3}
                 required
                 autoFocus
-                className="mt-1 w-full rounded-md border border-steel-200 bg-white px-3 py-2 text-steel-900"
+                className="field-input"
               />
-              <p className="mt-1 text-xs text-steel-600">{reason.length}/500</p>
+              <p className="idea-detail__reason-counter">{reason.length}/500</p>
             </div>
           ) : null}
-          {actionError ? <div className="mt-3"><Alert kind="error">{actionError}</Alert></div> : null}
+          {actionError ? <div className="idea-detail__modal-error"><Alert kind="error">{actionError}</Alert></div> : null}
         </Modal>
       ) : null}
 

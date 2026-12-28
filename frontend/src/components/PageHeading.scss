@@ -1,0 +1,19 @@
+@reference "../index.css";
+
+.page-heading {
+  &__top {
+    @apply flex flex-wrap items-end justify-between gap-3;
+  }
+
+  &__title {
+    @apply text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl;
+  }
+
+  &__description {
+    @apply mt-1 max-w-2xl text-steel-600;
+  }
+
+  &__content {
+    @apply mt-6;
+  }
+}

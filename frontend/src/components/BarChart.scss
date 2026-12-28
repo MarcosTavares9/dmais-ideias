@@ -1,0 +1,49 @@
+@reference "../index.css";
+
+.bar-chart {
+  &__bars {
+    @apply flex h-40 items-end sm:h-48 gap-1.5 border-b border-steel-200 sm:gap-2;
+  }
+
+  &__column {
+    @apply flex h-full min-w-0 flex-1 flex-col justify-end text-center;
+  }
+
+  // Barra clicável (botão).
+  &__column--button {
+    @apply cursor-pointer rounded-t-md focus-visible:outline-2 focus-visible:outline-brand-600;
+  }
+
+  &__value {
+    @apply mb-1 text-xs font-semibold text-navy-900;
+
+    &--zero {
+      @apply text-steel-400;
+    }
+  }
+
+  &__bar {
+    @apply w-full rounded-t-md bg-sky-300 transition-all;
+
+    &--current {
+      @apply bg-brand-600;
+    }
+  }
+
+  &__column--button:hover &__bar {
+    @apply bg-brand-500;
+  }
+
+  &__labels {
+    @apply mt-1.5 flex gap-1.5 sm:gap-2;
+  }
+
+  &__label {
+    @apply min-w-0 flex-1 text-center text-[0.65rem] text-steel-600 sm:truncate sm:text-xs;
+
+    // No celular mostra só um rótulo sim, um não (a barra continua no mesmo lugar).
+    &--minor {
+      @apply invisible sm:visible;
+    }
+  }
+}

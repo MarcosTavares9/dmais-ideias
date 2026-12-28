@@ -1,0 +1,96 @@
+@reference "../index.css";
+
+.layout {
+  @apply min-h-screen lg:flex;
+
+  &__skip-link {
+    @apply sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:px-4 focus:py-2 focus:font-bold;
+  }
+
+  // Barra superior: só no celular e no tablet.
+  &__topbar {
+    @apply sticky top-0 z-30 flex items-center justify-between bg-navy-900 px-4 py-3 text-white lg:hidden;
+  }
+
+  &__icon-button {
+    @apply rounded-md p-2 hover:bg-navy-800;
+  }
+
+  &__backdrop {
+    @apply fixed inset-0 z-40 bg-navy-950/60 lg:hidden;
+  }
+
+  &__main {
+    @apply min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:ml-64 lg:px-10 lg:py-10;
+  }
+
+  &__content {
+    @apply mx-auto w-full max-w-6xl;
+  }
+}
+
+.icon {
+  @apply h-5 w-5 shrink-0;
+
+  &--menu {
+    @apply h-6 w-6;
+  }
+}
+
+// Sidebar: fixo no computador, gaveta no celular.
+.sidebar {
+  @apply fixed inset-y-0 left-0 z-50 flex w-64 -translate-x-full flex-col bg-navy-900 transition-transform duration-200 lg:translate-x-0;
+
+  &--open {
+    @apply translate-x-0;
+  }
+
+  &__header {
+    @apply flex items-center justify-between px-5 py-6;
+  }
+
+  &__close {
+    @apply rounded-md p-1.5 text-sky-300 hover:bg-navy-800 lg:hidden;
+  }
+
+  &__nav {
+    @apply flex-1 space-y-1 px-3;
+  }
+
+  &__footer {
+    @apply border-t border-navy-800 px-5 py-4 text-xs text-sky-300/80;
+  }
+}
+
+// Item do menu (link ou botão).
+.nav-item {
+  @apply flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-semibold text-sky-300 transition-colors hover:bg-navy-800 hover:text-white;
+
+  &--active {
+    @apply bg-brand-600 text-white shadow-sm hover:bg-brand-600;
+  }
+}
+
+.brand {
+  @apply flex items-center gap-3;
+
+  &__mark {
+    @apply h-9 w-9 shrink-0;
+  }
+
+  &__text {
+    @apply flex flex-col leading-none;
+  }
+
+  &__name {
+    @apply text-xl font-extrabold tracking-tight text-white;
+  }
+
+  &__plus {
+    @apply text-sky-400;
+  }
+
+  &__tagline {
+    @apply mt-1 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-sky-300;
+  }
+}
