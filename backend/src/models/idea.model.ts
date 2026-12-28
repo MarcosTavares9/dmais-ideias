@@ -8,14 +8,23 @@ export interface CreateIdeaInput {
   ideaDate: string; // YYYY-MM-DD
 }
 
+export const IDEA_STATUSES = ["active", "cancelled", "deleted"] as const;
+export type IdeaStatus = typeof IDEA_STATUSES[number];
+
 export interface Idea extends CreateIdeaInput {
-  id: number;
+  uid: string;
+  ideaNumber: number;
+  status: IdeaStatus;
+  updatedAt: string | null;
   createdAt: string; // ISO 8601
 }
 
 // Linha da tabela ideas (snake_case), como devolvida pelo pg.
 export interface IdeaRow {
-  id: number;
+  uid: string;
+  idea_number: number;
+  status: IdeaStatus;
+  updated_at: Date | null;
   author_re: string;
   improvement_area: string;
   current_process: string;
@@ -27,7 +36,10 @@ export interface IdeaRow {
 
 export function toIdea(row: IdeaRow): Idea {
   return {
-    id: row.id,
+    uid: row.uid,
+    ideaNumber: row.idea_number,
+    status: row.status,
+    updatedAt: row.updated_at?.toISOString() ?? null,
     authorRe: row.author_re,
     improvementArea: row.improvement_area,
     currentProcess: row.current_process,

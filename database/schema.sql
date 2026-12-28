@@ -8,16 +8,16 @@ BEGIN;
 -- ---------------------------------------------------------------------
 -- ideas: cada linha é uma ficha do programa D+Ideias.
 --
--- id        Número identificador único e sequencial ("Ideia N").
---           GENERATED ALWAYS: só o banco atribui o valor; a aplicação nunca
---           informa o id (evita duplicidade em cadastros simultâneos).
+-- uid identifica a ficha na API. O banco também gera o número exibido
+-- ao operador, sem reutilizá-lo após exclusão lógica ou cancelamento.
 -- author_re RE do autor. TEXT (não número) para preservar zeros à esquerda.
 --           Sem UNIQUE: o mesmo autor pode registrar várias ideias.
 -- idea_date Data em que a FICHA foi preenchida (informada pelo operador).
 -- created_at Momento em que a ficha foi digitada no sistema (automático).
 -- ---------------------------------------------------------------------
 CREATE TABLE ideas (
-    id                   INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    uid                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    idea_number          INTEGER GENERATED ALWAYS AS IDENTITY UNIQUE,
 
     author_re            TEXT NOT NULL
         CONSTRAINT ck_ideas_author_re_digits
@@ -42,7 +42,10 @@ CREATE TABLE ideas (
     idea_date            DATE NOT NULL
         CONSTRAINT ck_ideas_idea_date_finite CHECK (isfinite(idea_date)),
 
-    created_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at           TIMESTAMPTZ,
+    status               TEXT NOT NULL DEFAULT 'active'
+        CONSTRAINT ck_ideas_status CHECK (status IN ('active', 'cancelled', 'deleted'))
 );
 
 -- Índices para filtrar por autor e ordenar por data da ficha.
@@ -50,7 +53,8 @@ CREATE INDEX idx_ideas_author_re ON ideas (author_re);
 CREATE INDEX idx_ideas_idea_date ON ideas (idea_date DESC);
 
 COMMENT ON TABLE  ideas            IS 'Fichas do programa D+Ideias';
-COMMENT ON COLUMN ideas.id         IS 'Número sequencial da ideia (exibido como "Ideia N")';
+COMMENT ON COLUMN ideas.uid IS 'UID público gerado pelo banco';
+COMMENT ON COLUMN ideas.idea_number IS 'Número sequencial da ideia (exibido como "Ideia N")';
 COMMENT ON COLUMN ideas.author_re  IS 'RE do autor (texto, apenas dígitos)';
 COMMENT ON COLUMN ideas.idea_date  IS 'Data de preenchimento da ficha física';
 COMMENT ON COLUMN ideas.created_at IS 'Momento do cadastro no sistema';

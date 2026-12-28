@@ -1,10 +1,9 @@
 import { z } from "zod";
 import { HttpError, type FieldError } from "../errors/http-error.js";
-import type { CreateIdeaInput } from "../models/idea.model.js";
+import { IDEA_STATUSES, type IdeaStatus, type CreateIdeaInput } from "../models/idea.model.js";
 
 const MAX_TEXT_LENGTH = 5000;
 const MAX_RE_LENGTH = 64;
-const MAX_ID = 2_147_483_647;
 
 // Espaços e caracteres invisíveis sozinhos não preenchem a ficha.
 const BLANK_PATTERN = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u;
@@ -37,7 +36,7 @@ const ideaDateField = z
   .pipe(z.iso.date({ error: dateError }))
   .refine((date) => !date.startsWith("0000-"), { error: dateError });
 
-const createIdeaSchema = z.strictObject(
+const ideaInputSchema = z.strictObject(
   {
     authorRe: authorReField,
     improvementArea: textField("O que pode ser melhorado"),
@@ -54,8 +53,8 @@ const createIdeaSchema = z.strictObject(
   },
 );
 
-export function parseCreateIdeaInput(body: unknown): CreateIdeaInput {
-  const result = createIdeaSchema.safeParse(body);
+export function parseIdeaInput(body: unknown): CreateIdeaInput {
+  const result = ideaInputSchema.safeParse(body);
   if (result.success) {
     return result.data;
   }
@@ -67,12 +66,19 @@ export function parseCreateIdeaInput(body: unknown): CreateIdeaInput {
   throw new HttpError(400, "Dados inválidos. Corrija os campos indicados.", fieldErrors);
 }
 
-export function parseIdeaId(raw: unknown): number {
-  if (typeof raw === "string" && /^[1-9][0-9]{0,9}$/.test(raw)) {
-    const id = Number(raw);
-    if (id <= MAX_ID) {
-      return id;
-    }
-  }
-  throw new HttpError(400, "Identificador da ideia inválido.");
+export function parseIdeaUid(raw: unknown): string {
+  const result = z.uuidv4().safeParse(raw);
+  if (!result.success) throw new HttpError(400, "UID da ideia inválido.");
+  return result.data.toLowerCase();
+}
+
+export function parseStatus(raw: unknown): IdeaStatus {
+  const result = z.enum(IDEA_STATUSES).default("active").safeParse(raw);
+  if (!result.success) throw new HttpError(400, "Status inválido. Use active, cancelled ou deleted.");
+  return result.data;
+}
+
+export function validateCancellation(body: unknown): void {
+  const result = z.strictObject({ status: z.literal("cancelled") }).safeParse(body);
+  if (!result.success) throw new HttpError(400, "Para cancelar, envie apenas o status cancelled.");
 }
