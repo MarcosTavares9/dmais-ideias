@@ -1,0 +1,20 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import Layout from "./components/Layout";
+import IdeaDetailPage from "./pages/IdeaDetailPage";
+import IdeaListPage from "./pages/IdeaListPage";
+import NewIdeaPage from "./pages/NewIdeaPage";
+import NotFoundPage from "./pages/NotFoundPage";
+
+export default function App() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<Navigate to="/ideas" replace />} />
+        <Route path="ideas" element={<IdeaListPage />} />
+        <Route path="ideas/new" element={<NewIdeaPage />} />
+        <Route path="ideas/:uid" element={<IdeaDetailPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+
+  --color-steel-50: #f4f5f6;
+  --color-steel-100: #e6e8ea;
+  --color-steel-200: #ced2d6;
+  --color-steel-400: #8b929a;
+  --color-steel-600: #4a5058;
+  --color-steel-800: #2a2f35;
+  --color-steel-900: #1f2328;
+
+  --color-safety-300: #ffd25a;
+  --color-safety-500: #ffb400;
+  --color-safety-600: #e09f00;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    @apply bg-steel-50 text-steel-900 font-sans antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-safety-500);
+    outline-offset: 2px;
+  }
+}
+
+@utility hazard-stripe {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-safety-500) 0,
+    var(--color-safety-500) 12px,
+    var(--color-steel-900) 12px,
+    var(--color-steel-900) 24px
+  );
+}
