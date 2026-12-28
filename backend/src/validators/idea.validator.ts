@@ -80,7 +80,7 @@ export function parseIdeaUid(raw: unknown): string {
 
 const listFiltersSchema = z.strictObject(
   {
-    status: z.enum(IDEA_STATUSES, { error: "Status inválido. Use active, cancelled ou deleted." }).default("active"),
+    status: z.enum([...IDEA_STATUSES, "active", "all"], { error: "Status inválido. Use active, cancelled ou deleted." }).default("active"),
     authorRe: authorReField.optional(),
     authorMatch: z.literal("exact", { error: "Use exact para buscar o RE completo." }).optional(),
     ideaDate: ideaDateField.optional(),
@@ -126,26 +126,21 @@ export function parseIdeaFilters(rawQuery: unknown): IdeaFilters {
   return filters;
 }
 
-// PATCH: "cancelled" registra a desistência e "active" restaura uma ideia retirada.
+// O nome active continua aceito para restaurar clientes antigos.
 const MAX_REASON_LENGTH = 500;
 const reasonField = textField("Motivo", MAX_REASON_LENGTH);
 
-export type StatusChange = { status: "cancelled"; reason: string } | { status: "active" };
+const statusChangeSchema = z.discriminatedUnion("status", [
+  z.strictObject({ status: z.enum(["cancelled", "rejected"]), reason: reasonField }),
+  z.strictObject({ status: z.enum(["active", "pending", "in_review", "approved"]) }),
+]);
 
-// PATCH: cancelar exige o motivo; reativar não aceita motivo.
+export type StatusChange = z.infer<typeof statusChangeSchema>;
+
 export function parseStatusChange(body: unknown): StatusChange {
-  const result = z
-    .discriminatedUnion("status", [
-      z.strictObject({ status: z.literal("cancelled"), reason: reasonField }),
-      z.strictObject({ status: z.literal("active") }),
-    ])
-    .safeParse(body);
-  if (result.success) return result.data;
-  const reasonIssue = result.error.issues.find((issue) => issue.path[0] === "reason");
-  if (reasonIssue || (typeof body === "object" && body !== null && (body as { status?: unknown }).status === "cancelled")) {
-    throw invalidData(result.error);
-  }
-  throw new HttpError(400, "Envie o status: cancelled (com o motivo) ou active.");
+  const result = statusChangeSchema.safeParse(body);
+  if (!result.success) throw invalidData(result.error);
+  return result.data;
 }
 
 // DELETE: o motivo da exclusão vai no corpo, como {"reason": "..."}.

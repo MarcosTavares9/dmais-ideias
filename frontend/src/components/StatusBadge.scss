@@ -1,18 +1,12 @@
 @reference "../index.css";
 
-// Etiqueta da situação. Modificadores: --active, --cancelled, --deleted.
 .status-badge {
-  @apply inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
+  @apply inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1 ring-inset;
 
-  &--active {
-    @apply bg-emerald-50 text-emerald-800 ring-emerald-200;
-  }
-
-  &--cancelled {
-    @apply bg-amber-50 text-amber-800 ring-amber-200;
-  }
-
-  &--deleted {
-    @apply bg-red-50 text-red-800 ring-red-200;
-  }
+  &--pending { @apply bg-amber-50 text-amber-800 ring-amber-200; }
+  &--in_review { @apply bg-blue-50 text-blue-800 ring-blue-200; }
+  &--approved { @apply bg-emerald-50 text-emerald-800 ring-emerald-200; }
+  &--rejected { @apply bg-red-50 text-red-800 ring-red-200; }
+  &--cancelled { @apply bg-slate-100 text-slate-700 ring-slate-200; }
+  &--deleted { @apply bg-slate-700 text-white ring-slate-700; }
 }

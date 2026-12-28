@@ -47,3 +47,10 @@
     }
   }
 }
+
+// Em cartões estreitos no desktop, intercalar os rótulos evita datas truncadas.
+.bar-chart { container-type: inline-size; }
+@container (max-width: 540px) {
+  .bar-chart__label { @apply overflow-visible text-clip text-[0.65rem]; }
+  .bar-chart__label--minor { @apply invisible; }
+}

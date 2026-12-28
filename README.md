@@ -2,7 +2,7 @@
 
 MVP web que substitui a planilha da Gestão da Qualidade no programa **D+Ideias**. O operador digita as fichas de papel já preenchidas. Cada ideia recebe um **número único e sequencial** ("Ideia 1", "Ideia 2"...).
 
-A tela inicial mostra indicadores, ranking e gráficos por semana, mês e ano. Na lista, o operador pode filtrar, ordenar, paginar e abrir os detalhes de cada ideia. O cadastro e a edição usam o mesmo formulário. Cancelar ou excluir exige um motivo e permite restauração. O sistema pede confirmação antes de registrar outra ficha do mesmo autor na mesma data.
+A tela inicial mostra indicadores, ranking e gráficos por semana, mês e ano. A distribuição por situação e a taxa de aprovação ajudam a acompanhar a avaliação das fichas. Na lista, o operador pode filtrar, ordenar, paginar e abrir os detalhes de cada ideia. O cadastro e a edição usam o mesmo formulário. Cancelar ou excluir exige um motivo e permite restauração. O sistema pede confirmação antes de registrar outra ficha do mesmo autor na mesma data.
 
 ## Tecnologias
 
@@ -10,7 +10,7 @@ A tela inicial mostra indicadores, ranking e gráficos por semana, mês e ano. N
 |---|---|
 | Banco | PostgreSQL 18 (SQL puro, sem ORM) |
 | Backend | Node.js 22, Express 5, TypeScript, `pg`, Zod |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 com SCSS (um `.scss` ao lado de cada componente e página), React Router |
+| Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 com SCSS (estilos por componente e página), React Router |
 | Testes | Vitest |
 
 Arquitetura **MVC**: no backend, `routes → controllers → services → repositories` (+ `validators` e `models`); no frontend, as páginas e componentes React são a View.
@@ -81,7 +81,7 @@ npm --prefix frontend test   # 32 testes de formatação, períodos, ordenação
 
 ## Banco de dados
 
-Uma única tabela, `ideas` (veja o [DER](docs/der.png)):
+O [DER](docs/der.png) relaciona cada ficha em `ideas` aos seus eventos em `idea_status_history` (1:N). A tabela principal contém os campos abaixo.
 
 | Coluna | Tipo | Observações |
 |---|---|---|
@@ -94,14 +94,33 @@ Uma única tabela, `ideas` (veja o [DER](docs/der.png)):
 | `expected_benefit` | text | Qual é o benefício |
 | `idea_date` | date | **Data da ficha** (a que está no papel) |
 | `created_at` / `updated_at` | timestamptz | Quando foi digitada e quando foi alterada |
-| `status` | text | `active`, `cancelled` ou `deleted` |
-| `status_reason` | text | Motivo informado ao cancelar ou excluir (obrigatório na tela e na API; vazio em ideias ativas e antigas) |
+| `status` | text | `pending`, `in_review`, `approved`, `rejected`, `cancelled` ou `deleted` |
+| `status_reason` | text | Justificativa obrigatória na reprovação, no cancelamento e na exclusão. Retiradas antigas podem estar sem motivo. |
 
 Decisões:
 - O número vem de uma **identidade do banco**, não de `MAX(id)+1`, então não duplica em cadastros simultâneos. Falhas podem deixar lacunas na numeração; é normal.
 - `idea_date` é separada de `created_at`, pois as fichas são recolhidas todo mês.
 - **Restrições `CHECK`** impedem texto em branco (inclusive espaço não separável), RE com letras e datas infinitas, mesmo em inserções diretas no banco.
 - Cancelar e excluir **não apagam a linha**: mudam o `status`, preservando o histórico.
+
+## Avaliação das fichas
+
+Uma ficha nasce pendente. No detalhe, use **Iniciar análise** para liberar a decisão. A API retorna 409 se a transição for incompatível com o estado atual. Os exemplos abaixo usam `PATCH /ideas/:uid`, exceto a exclusão.
+
+| Ação | Situação de origem | JSON de exemplo |
+|---|---|---|
+| Iniciar ou reabrir análise | Pendente, aprovada ou reprovada | `{"status":"in_review"}` |
+| Aprovar | Em análise | `{"status":"approved"}` |
+| Reprovar | Em análise | `{"status":"rejected","reason":"Custo superior ao orçamento"}` |
+| Cancelar | Pendente ou em análise | `{"status":"cancelled","reason":"Desistência do autor"}` |
+| Excluir com DELETE | Pendente ou em análise | `{"reason":"Cadastro duplicado"}` |
+| Restaurar como pendente | Cancelada ou excluída | `{"status":"pending"}` |
+
+A edição de uma ficha decidida exige reabrir a análise. O histórico preserva as decisões e os motivos, inclusive após a reabertura. O banco grava cada evento na mesma transação da alteração. Sem autenticação, o histórico registra o que mudou e quando, sem identificar o operador.
+
+**Indicadores.** O painel considera as fichas do programa até hoje pela data da ficha. A rosca e a tabela cobrem todos os anos e excluem canceladas e excluídas. A taxa é o número de aprovadas dividido pela soma de aprovadas e reprovadas, considerando a situação atual. Sem decisões, aparece um traço. O ranking permite alternar entre participação e aprovação por período. Clique na situação ou na quantidade do ranking para abrir a lista filtrada.
+
+**Atualização de uma base existente com UID, número gravado e status_reason.** Faça backup e aplique uma vez `psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/migrations/004-avaliacao.sql`. A migração transforma ativas em pendentes e registra a situação inicial das fichas existentes, sem inventar datas de decisões antigas. Atualize a API e o frontend juntos. Em banco novo use apenas o schema e os dados opcionais do passo 1.
 
 ## API
 
@@ -110,12 +129,12 @@ JSON em `camelCase`, rotas na raiz.
 | Método e rota | Função |
 |---|---|
 | `GET /health` | Estado da API e do banco |
-| `GET /ideas` | Lista (ativas por padrão), da maior para a menor numeração |
-| `GET /ideas/:uid` | Detalhe |
+| `GET /ideas` | Lista (no programa por padrão), da maior para a menor numeração |
+| `GET /ideas/:uid` | Detalhe e histórico em `history`, do mais recente ao mais antigo |
 | `POST /ideas` | Cadastra. Responde `201`, ou `409` se já houver ficha do mesmo autor na mesma data |
-| `PUT /ideas/:uid` | Corrige uma ficha ativa |
-| `PATCH /ideas/:uid` | `{"status":"cancelled","reason":"..."}`: desistência do autor (o **motivo é obrigatório**, até 500 caracteres). `{"status":"active"}`: restaura uma ideia cancelada ou excluída |
-| `GET /ideas/summary` | Indicadores de fichas ativas até hoje, 12 semanas, 6 meses, cinco autores do mês e anos disponíveis para o filtro |
+| `PUT /ideas/:uid` | Corrige uma ficha pendente ou em análise |
+| `PATCH /ideas/:uid` | Altera a situação conforme a tabela acima. Motivos têm até 500 caracteres. O valor legado `active` restaura como pendente. |
+| `GET /ideas/summary` | Contagens por situação em `counts`, 12 semanas, 6 meses, rankings do mês em `topAuthors` e `approvedAuthors` e anos disponíveis |
 | `DELETE /ideas/:uid` | Exclusão lógica (duplicata ou erro de digitação). Corpo obrigatório: `{"reason":"..."}` (**motivo**, até 500 caracteres) |
 
 Corpo de `POST` e `PUT`: `authorRe`, `improvementArea`, `currentProcess`, `proposedImprovement`, `expectedBenefit`, `ideaDate` (`AAAA-MM-DD`).
@@ -123,18 +142,18 @@ Corpo de `POST` e `PUT`: `authorRe`, `improvementArea`, `currentProcess`, `propo
 **Filtros de `GET /ideas`** (opcionais, combinados): `authorRe` (busca por trecho, em qualquer posição: `42` encontra `000542` e `004042`), `authorMatch=exact` (exige `authorRe` e compara o RE completo sem zeros iniciais), `ideaDate`, `dateFrom` e `dateTo`, `ideaNumber`, `status`.
 
 ```bash
-curl 'http://localhost:3000/ideas?authorRe=000542&ideaDate=2026-12-28'
+curl 'http://localhost:3000/ideas?authorRe=000542&ideaDate=2026-12-10'
 ```
 
-A lista abre nas fichas ativas do **ano mais recente com fichas** do banco. O botão **Limpar** remove os filtros, volta ao ano mais recente e mantém a aba de situação. O seletor de ano usa `years` do resumo, que inclui todas as situações. Ao selecionar um ano, o frontend combina seus limites com o período informado e envia `dateFrom` e `dateTo` inclusivos. A busca por RE também encontra o número completo com ou sem zeros à esquerda.
+O filtro `status` aceita as seis situações, `active` (todas no programa) e `all` (inclui retiradas). A lista abre nas fichas do programa do **ano mais recente com fichas** do banco. O botão **Limpar** remove os filtros, volta ao ano mais recente e mantém a aba de situação. O seletor de ano usa `years` do resumo, que inclui todas as situações. Ao selecionar um ano, o frontend combina seus limites com o período informado e envia `dateFrom` e `dateTo` inclusivos. A busca por RE também encontra o número completo com ou sem zeros à esquerda.
 
-Ao clicar na quantidade de ideias no ranking, a lista mostra as fichas ativas daquele autor no período indicado. O ranking geral abrange o histórico até hoje. O campo **RE do autor (exato)** volta à busca por trecho quando o operador edita o RE.
+Ao clicar na quantidade de ideias no ranking, a lista mostra as fichas daquele autor no período indicado. O ranking geral abrange o histórico até hoje. O campo **RE do autor (exato)** volta à busca por trecho quando o operador edita o RE.
 
 ```bash
 curl 'http://localhost:3000/ideas?authorRe=4000&authorMatch=exact&dateFrom=2025-01-01&dateTo=2025-12-31'
 ```
 
-**Ficha repetida (409).** Se já existe ficha **ativa** do mesmo RE e data, a API responde `409` com `existingIdeas` (todas as fichas encontradas). Para cadastrar mesmo assim, reenvie o pedido com o cabeçalho `X-Confirm-Existing-Uid` com o valor de `existingUid`. A tela faz isso com o botão "Cadastrar mesmo assim". A restauração também pede confirmação em caso de conflito. Na edição, o aviso só aparece quando muda o autor ou a data. Alterar apenas os zeros iniciais mantém o mesmo autor.
+**Ficha repetida (409).** Se já existe ficha **no programa** do mesmo RE e data, a API responde `409` com `existingIdeas` (todas as fichas encontradas). Para cadastrar mesmo assim, reenvie o pedido com o cabeçalho `X-Confirm-Existing-Uid` com o valor de `existingUid`. A tela faz isso com o botão "Cadastrar mesmo assim". A restauração também pede confirmação em caso de conflito. Na edição, o aviso só aparece quando muda o autor ou a data. Alterar apenas os zeros iniciais mantém o mesmo autor.
 
 Limites: RE até 64 dígitos · cada texto até 5.000 caracteres · corpo até 128 KiB. Campos não previstos são recusados.
 
@@ -146,7 +165,7 @@ backend/src/
   validators/  models/  errors/  middlewares/        validação, tipos e erros
   config/  database/                                 ambiente e pool do PostgreSQL
 frontend/src/
-  pages/        listagem, detalhes, nova ideia, edição
+  pages/        painel, listagem, detalhes, página não encontrada
   components/   formulário, aviso de duplicidade, janela, etiquetas
   services/     cliente tipado da API
   lib/          formatação de datas e textos

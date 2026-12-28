@@ -30,13 +30,13 @@
     @apply space-y-3;
   }
 
-  // Abas Ativas / Canceladas / Excluídas.
+  // Contagens no período filtrado, inclusive no histórico.
   &__tabs {
-    @apply flex gap-1 border-b border-steel-200;
+    @apply flex flex-wrap gap-1 border-b border-steel-200;
   }
 
   &__tab {
-    @apply -mb-px whitespace-nowrap border-b-2 border-transparent px-4 py-2 text-sm font-semibold text-steel-600 hover:text-navy-900;
+    @apply -mb-px whitespace-nowrap border-b-2 border-transparent px-2 py-2 text-sm font-semibold text-steel-600 hover:text-navy-900;
 
     &--active {
       @apply border-brand-600 text-brand-600 hover:text-brand-600;

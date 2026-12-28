@@ -1,5 +1,5 @@
 import { HttpError } from "../errors/http-error.js";
-import type { CreateIdeaInput, Idea, IdeaFilters } from "../models/idea.model.js";
+import type { CreateIdeaInput, Idea, IdeaFilters, IdeaStatus } from "../models/idea.model.js";
 import {
   findAllIdeas,
   findIdeaByUid,
@@ -7,7 +7,7 @@ import {
   insertIdea,
   replaceIdea,
   restoreIdea,
-  retireIdea,
+  transitionIdea,
   type IdeaSummary,
 } from "../repositories/idea.repository.js";
 
@@ -19,7 +19,7 @@ export function listIdeas(filters: IdeaFilters): Promise<Idea[]> {
   return findAllIdeas(filters);
 }
 
-export async function getIdea(uid: string): Promise<Idea> {
+export async function getIdea(uid: string) {
   const idea = await findIdeaByUid(uid);
   if (!idea) throw new HttpError(404, "Ideia não encontrada.");
   return idea;
@@ -39,16 +39,24 @@ export async function updateIdea(
     case "missing":
       throw new HttpError(404, "Ideia não encontrada.");
     case "inactive":
-      throw new HttpError(409, "Somente ideias ativas podem ser editadas.");
+      throw new HttpError(409, "Somente ideias pendentes ou em análise podem ser editadas.");
   }
 }
 
-export async function withdrawIdea(uid: string, status: "deleted" | "cancelled", reason: string): Promise<Idea> {
-  const updated = await retireIdea(uid, status, reason);
+const allowedFrom: Record<Exclude<IdeaStatus, "pending">, IdeaStatus[]> = {
+  in_review: ["pending", "approved", "rejected"],
+  approved: ["in_review"],
+  rejected: ["in_review"],
+  cancelled: ["pending", "in_review"],
+  deleted: ["pending", "in_review"],
+};
+
+export async function evaluateIdea(uid: string, status: keyof typeof allowedFrom, reason: string | null) {
+  const updated = await transitionIdea(uid, status, reason, allowedFrom[status]);
   if (updated) return updated;
   const current = await getIdea(uid);
-  if (current.status === status) return current;
-  throw new HttpError(409, "A ideia já foi retirada por outro motivo.");
+  if (current.status === status && current.statusReason === reason) return current;
+  throw new HttpError(409, "A situação atual não permite essa ação. Atualize a ficha.");
 }
 
 export async function reactivateIdea(
@@ -57,6 +65,8 @@ export async function reactivateIdea(
 ): Promise<{ idea: Idea } | { existing: Idea[] }> {
   const result = await restoreIdea(uid, confirmExistingUid);
   switch (result.outcome) {
+    case "invalid":
+      throw new HttpError(409, "Só é possível restaurar fichas canceladas ou excluídas.");
     case "restored":
       return { idea: result.idea };
     case "duplicate":

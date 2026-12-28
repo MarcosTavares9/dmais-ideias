@@ -1,0 +1,47 @@
+@reference "../index.css";
+
+.review {
+  @apply flex min-w-0 flex-col;
+  container-type: inline-size;
+
+  &__title { @apply text-lg font-bold text-navy-900; }
+  &__caption { @apply text-xs text-steel-600; }
+  &__body { @apply flex flex-1 flex-col items-center justify-center gap-4 py-4; }
+  &__pending { color: #d97706; }
+  &__in_review { color: #2563eb; }
+  &__approved { color: #059669; }
+  &__rejected { color: #dc2626; }
+  &__track { @apply text-steel-100; }
+
+  &__ring {
+    @apply relative flex size-32 shrink-0 flex-col items-center justify-center text-xs text-steel-600;
+    svg { @apply absolute inset-0 size-full -rotate-90; }
+    circle { fill: none; stroke: currentColor; stroke-width: 11; }
+    strong { @apply text-2xl font-extrabold text-navy-900; }
+  }
+
+  &__table {
+    @apply w-full text-right text-sm text-steel-600 tabular-nums;
+    tr { @apply border-b border-steel-100; }
+    th, td { @apply py-1.5; }
+    th:first-child { @apply text-left; }
+    thead { @apply text-xs; }
+    tbody th, td:first-of-type { @apply font-semibold text-navy-900; }
+    a { @apply inline-flex items-center gap-2 hover:underline; }
+    span { @apply size-2.5 rounded-full bg-current; }
+  }
+
+  &__rate {
+    @apply flex items-center justify-between rounded-lg bg-steel-50 px-4 py-3 text-sm font-semibold text-navy-900;
+    p { @apply text-xs font-normal text-steel-600; }
+    strong { @apply text-2xl font-extrabold text-brand-700; }
+  }
+
+  @container (min-width: 360px) {
+    &__body { @apply flex-row gap-5; }
+    &__ring { @apply size-32; }
+  }
+  @container (min-width: 460px) {
+    &__ring { @apply size-40; }
+  }
+}

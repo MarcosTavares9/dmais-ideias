@@ -8,13 +8,13 @@ export interface CreateIdeaInput {
   ideaDate: string; // YYYY-MM-DD
 }
 
-export const IDEA_STATUSES = ["active", "cancelled", "deleted"] as const;
+export const IDEA_STATUSES = ["pending", "in_review", "approved", "rejected", "cancelled", "deleted"] as const;
 export type IdeaStatus = typeof IDEA_STATUSES[number];
 
 // Filtros da listagem (todos opcionais, exceto o status, que assume "active").
 // Os filtros se combinam com E.
 export interface IdeaFilters {
-  status: IdeaStatus;
+  status: IdeaStatus | "active" | "all";
   authorRe?: string;
   authorMatch?: "exact"; // sem este parâmetro, busca por trecho
   ideaDate?: string; // data exata da ficha
@@ -27,7 +27,7 @@ export interface Idea extends CreateIdeaInput {
   uid: string;
   ideaNumber: number;
   status: IdeaStatus;
-  statusReason: string | null; // motivo do cancelamento ou da exclusão (vazio em ideias ativas e antigas)
+  statusReason: string | null; // justificativa da situação atual
   updatedAt: string | null;
   createdAt: string; // ISO 8601
 }

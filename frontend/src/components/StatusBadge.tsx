@@ -2,7 +2,10 @@ import type { IdeaStatus } from "../services/api";
 import "./StatusBadge.scss";
 
 const LABELS: Record<IdeaStatus, string> = {
-  active: "Ativa",
+  pending: "Pendente",
+  in_review: "Em análise",
+  approved: "Aprovada",
+  rejected: "Reprovada",
   cancelled: "Cancelada",
   deleted: "Excluída",
 };

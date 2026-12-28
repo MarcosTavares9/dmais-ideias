@@ -3,7 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import DuplicateDialog from "../components/DuplicateDialog";
 import Modal from "../components/Modal";
 import PageHeading from "../components/PageHeading";
-import StatusBadge from "../components/StatusBadge";
+import StatusBadge, { statusLabel } from "../components/StatusBadge";
 import IdeaFormModal from "../components/IdeaFormModal";
 import { Alert, Button, Card, Loading } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
@@ -15,30 +15,43 @@ import {
   isApiError,
   isIdeaUid,
   restoreIdea,
+  reviewIdea,
   updateIdea,
   type Idea,
 } from "../services/api";
 import NotFoundPage from "./NotFoundPage";
 import "./IdeaDetailPage.scss";
 
-type Action = "cancel" | "delete" | "restore";
+type Action = "in_review" | "approved" | "rejected" | "cancel" | "delete" | "restore";
 
 const ACTIONS: Record<Action, { title: string; text: string; button: string; danger: boolean }> = {
+  in_review: {
+    title: "Enviar para análise", text: "Durante a análise, você pode editar, aprovar ou reprovar a ficha. Decisões anteriores ficam no histórico.",
+    button: "Confirmar análise", danger: false,
+  },
+  approved: {
+    title: "Aprovar ideia", text: "A ideia será marcada como aprovada e entrará no ranking de aprovações.",
+    button: "Aprovar", danger: false,
+  },
+  rejected: {
+    title: "Reprovar ideia", text: "Informe por que a ideia não foi aprovada. O motivo ficará no histórico.",
+    button: "Reprovar", danger: true,
+  },
   cancel: {
     title: "Cancelar por desistência",
-    text: "O autor desistiu da ideia. Ela sai da lista de ativas, mas continua no histórico de canceladas e pode ser restaurada.",
+    text: "O autor desistiu da ideia. Ela sai do programa, mas continua no histórico de canceladas e pode ser restaurada.",
     button: "Cancelar ideia",
     danger: true,
   },
   delete: {
     title: "Excluir ficha",
-    text: "Use para duplicidade ou erro de digitação. A ficha sai da lista de ativas e fica no histórico de excluídas, de onde pode ser restaurada.",
+    text: "Use para duplicidade ou erro de digitação. A ficha sai do programa e fica no histórico de excluídas, de onde pode ser restaurada.",
     button: "Excluir ficha",
     danger: true,
   },
   restore: {
     title: "Restaurar ideia",
-    text: "A ideia volta para a lista de ativas.",
+    text: "A ideia volta como pendente.",
     button: "Restaurar",
     danger: false,
   },
@@ -56,6 +69,8 @@ function Field({ label, children }: { label: string; children: string }) {
 export default function IdeaDetailPage() {
   const { uid } = useParams<{ uid: string }>();
   const location = useLocation();
+  const listQuery = (location.state as { listQuery?: string } | null)?.listQuery;
+  const listUrl = listQuery ? `/ideas?${listQuery}` : "/ideas";
   // Aviso vindo do cadastro ou da edição. Some quando a pessoa age sobre a ficha.
   const [notice, setNotice] = useState<string | undefined>(
     (location.state as { notice?: string } | null)?.notice,
@@ -89,7 +104,7 @@ export default function IdeaDetailPage() {
     return (
       <div className="idea-detail__error">
         <Alert kind="error">{error}</Alert>
-        <Link to="/ideas" className="idea-detail__link">Voltar para a lista</Link>
+        <Link to={listUrl} className="idea-detail__link">Voltar para a lista</Link>
       </div>
     );
   }
@@ -107,12 +122,19 @@ export default function IdeaDetailPage() {
           ? await cancelIdea(id, reason)
           : kind === "delete"
             ? await deleteIdea(id, reason)
-            : await restoreIdea(id, undefined, confirmUid);
+            : kind === "restore"
+              ? await restoreIdea(id, undefined, confirmUid)
+              : await reviewIdea(id, kind, reason);
       setIdea(updated);
       setAction(null);
       setDuplicate(null);
       setReason("");
-      if (kind === "restore") setNotice("Ideia restaurada.");
+      setNotice("Situação atualizada.");
+      try {
+        setIdea(await getIdea(id));
+      } catch {
+        setNotice("Situação salva. Recarregue a página para consultar o histórico.");
+      }
     } catch (e) {
       if (e instanceof DuplicateIdeaError) {
         // Restaurar levaria a uma segunda ficha ativa do mesmo autor e data: pergunta antes.
@@ -126,8 +148,9 @@ export default function IdeaDetailPage() {
     }
   }
 
-  const active = idea.status === "active";
-  const needsReason = action === "cancel" || action === "delete";
+  const archived = idea.status === "cancelled" || idea.status === "deleted";
+  const editable = idea.status === "pending" || idea.status === "in_review";
+  const needsReason = action === "rejected" || action === "cancel" || action === "delete";
   const reasonMissing = needsReason && reason.trim() === "";
   const openAction = (kind: Action) => {
     setReason("");
@@ -141,22 +164,37 @@ export default function IdeaDetailPage() {
       description="Dados da ficha cadastrada."
       actions={
         <div className="idea-detail__actions">
-          {active ? (
+          {idea.status === "in_review" ? (
+            <>
+              <Button variant="primary" onClick={() => openAction("approved")}>Aprovar</Button>
+              <Button onClick={() => openAction("rejected")}>Reprovar</Button>
+            </>
+          ) : !archived ? (
+            <Button variant="primary" onClick={() => openAction("in_review")}>
+              {idea.status === "pending" ? "Iniciar análise" : "Reabrir análise"}
+            </Button>
+          ) : null}
+          {editable ? (
             <>
               <Button onClick={() => setEditing(true)}>Editar</Button>
               <Button onClick={() => openAction("cancel")}>Cancelar ideia</Button>
               <Button variant="danger" onClick={() => openAction("delete")}>Excluir</Button>
             </>
-          ) : (
+          ) : archived ? (
             <Button variant="primary" onClick={() => openAction("restore")}>Restaurar ideia</Button>
-          )}
+          ) : null}
         </div>
       }
     >
       <div className="idea-detail">
-        <Link to="/ideas" className="idea-detail__back">← Voltar para a lista de ideias</Link>
+        <Link to={listUrl} className="idea-detail__back">← Voltar para a lista de ideias</Link>
         {notice ? <Alert kind="success">{notice}</Alert> : null}
-        {!active ? (
+        {idea.status === "rejected" && (
+          <Alert kind="info"><strong>Motivo da reprovação</strong>
+            <p className="idea-detail__reason">{idea.statusReason}</p>
+          </Alert>
+        )}
+        {archived ? (
           <Alert kind="info">
             <p>Esta ideia está {idea.status === "cancelled" ? "cancelada" : "excluída"}. Para editá-la, restaure-a primeiro.</p>
             <p className="idea-detail__reason">
@@ -185,7 +223,24 @@ export default function IdeaDetailPage() {
             </div>
           </dl>
         </Card>
-
+        {idea.history && (
+          <Card>
+            <h2 className="idea-detail__history-title">Histórico de situações</h2>
+            <ol className="idea-detail__history">
+              {idea.history.map((event, index) => (
+                <li key={index}>
+                  <time dateTime={event.recordedAt}>{formatDateTime(event.recordedAt)}</time>
+                  <div>
+                    {event.previousStatus ? statusLabel(event.previousStatus) + " → "
+                      : event.initialSnapshot ? "Situação na migração · " : "Cadastro · "}
+                    <StatusBadge status={event.newStatus} />
+                    {event.reason && <p className="idea-detail__reason">{event.reason}</p>}
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </Card>
+        )}
       </div>
 
       {action ? (
@@ -211,7 +266,7 @@ export default function IdeaDetailPage() {
           {needsReason ? (
             <div className="idea-detail__reason-field">
               <label htmlFor="reason" className="field-label">
-                {action === "cancel" ? "Motivo do cancelamento" : "Motivo da exclusão"} (obrigatório)
+                {action === "rejected" ? "Motivo da reprovação" : action === "cancel" ? "Motivo do cancelamento" : "Motivo da exclusão"} (obrigatório)
               </label>
               <textarea
                 id="reason"
@@ -244,7 +299,7 @@ export default function IdeaDetailPage() {
           }}
           onSubmit={(input, confirmUid) => updateIdea(idea.uid, input, undefined, confirmUid)}
           onSaved={(saved) => {
-            setIdea(saved);
+            setIdea({ ...saved, ...(idea.history ? { history: idea.history } : {}) });
             setEditing(false);
             setNotice("Alterações salvas.");
           }}

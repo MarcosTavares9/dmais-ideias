@@ -7,7 +7,7 @@ import {
   listIdeas,
   reactivateIdea,
   updateIdea,
-  withdrawIdea,
+  evaluateIdea,
 } from "../services/idea.service.js";
 import { parseDeletion, parseIdeaFilters, parseIdeaInput, parseIdeaUid, parseStatusChange } from "../validators/idea.validator.js";
 
@@ -22,8 +22,8 @@ function readConfirmation(req: Request): string | undefined {
 function respondDuplicate(res: Response, existing: Idea[]): void {
   const message =
     existing.length === 1
-      ? "Já existe uma ideia deste autor nesta data. Deseja cadastrar outra?"
-      : `Já existem ${existing.length} ideias deste autor nesta data. Deseja cadastrar outra?`;
+      ? "Já existe uma ideia deste autor nesta data. Confira as fichas antes de continuar."
+      : `Já existem ${existing.length} ideias deste autor nesta data. Confira as fichas antes de continuar.`;
   res.status(409).json({
     code: "IDEA_ALREADY_REGISTERED",
     message,
@@ -64,8 +64,8 @@ export async function putIdea(req: Request, res: Response): Promise<void> {
 export async function changeIdeaStatus(req: Request, res: Response): Promise<void> {
   const uid = parseIdeaUid(req.params.uid);
   const change = parseStatusChange(req.body);
-  if (change.status === "cancelled") {
-    res.json(await withdrawIdea(uid, "cancelled", change.reason));
+  if (change.status !== "active" && change.status !== "pending") {
+    res.json(await evaluateIdea(uid, change.status, "reason" in change ? change.reason : null));
     return;
   }
   const result = await reactivateIdea(uid, readConfirmation(req));
@@ -82,5 +82,5 @@ export async function getIdeaSummary(_req: Request, res: Response): Promise<void
 
 export async function deleteIdea(req: Request, res: Response): Promise<void> {
   const uid = parseIdeaUid(req.params.uid);
-  res.json(await withdrawIdea(uid, "deleted", parseDeletion(req.body)));
+  res.json(await evaluateIdea(uid, "deleted", parseDeletion(req.body)));
 }

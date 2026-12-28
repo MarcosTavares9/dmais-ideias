@@ -7,15 +7,19 @@ import { Alert, Button, Card, Loading } from "../components/ui";
 import { applyYear, formatDate, onlyDigits, truncate } from "../lib/format";
 import { DEFAULT_SORT, SORT_LABELS, sortIdeas, type Sort, type SortKey } from "../lib/ideaSort";
 import { PAGE_SIZE, PAGE_SIZES, pageWindow, paginate } from "../lib/pagination";
-import { getSummary, isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
+import { getSummary, isApiError, searchIdeas, type Idea, type StatusFilter } from "../services/api";
 import "./IdeaListPage.scss";
 
 const EMPTY_FILTERS = { authorRe: "", exactRe: false, ideaDate: "", dateFrom: "", dateTo: "", year: "" };
 type Filters = typeof EMPTY_FILTERS;
 const sameFilters = (a: Filters, b: Filters) => (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
 
-const STATUS_TABS: { value: IdeaStatus; label: string }[] = [
-  { value: "active", label: "Ativas" },
+const STATUS_TABS: { value: StatusFilter; label: string }[] = [
+  { value: "active", label: "No programa" },
+  { value: "pending", label: "Pendentes" },
+  { value: "in_review", label: "Em análise" },
+  { value: "approved", label: "Aprovadas" },
+  { value: "rejected", label: "Reprovadas" },
   { value: "cancelled", label: "Canceladas" },
   { value: "deleted", label: "Excluídas" },
 ];
@@ -23,35 +27,30 @@ const STATUS_TABS: { value: IdeaStatus; label: string }[] = [
 
 export default function IdeaListPage() {
   const [params, setParams] = useSearchParams();
-  const [status, setStatus] = useState<IdeaStatus>("active");
-  // Ao sair do ranking pelo menu ou pelo histórico, reinicia os filtros da URL.
-  return <IdeaList key={params.toString()} params={params} clearParams={() => setParams({}, { replace: true })}
-    status={status} setStatus={setStatus} />;
+  return <IdeaList key={params.toString()} params={params} reset={(status) =>
+    setParams(status === "active" ? {} : { status }, { replace: true })} />;
 }
 
-interface ListProps {
-  params: URLSearchParams;
-  clearParams: () => void;
-  status: IdeaStatus;
-  setStatus: (status: IdeaStatus) => void;
-}
-
-function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
+function IdeaList({ params, reset }: { params: URLSearchParams; reset: (status: StatusFilter) => void }) {
+  const [status, setStatus] = useState<StatusFilter>(
+    STATUS_TABS.find((tab) => tab.value === params.get("status"))?.value ?? "active",
+  );
   const { openNewIdea } = useLayout();
   const dateFrom = params.get("dateFrom") ?? "";
   const dateTo = params.get("dateTo") ?? "";
   const initial: Filters = {
     ...EMPTY_FILTERS,
+    ideaDate: params.get("ideaDate") ?? "",
     authorRe: params.get("authorRe") ?? "",
     exactRe: params.get("authorMatch") === "exact",
     dateFrom,
     dateTo,
-    year: dateFrom && dateFrom.slice(0, 4) === dateTo.slice(0, 4) ? dateFrom.slice(0, 4) : "",
+    year: params.get("year") ?? (dateFrom && dateFrom.slice(0, 4) === dateTo.slice(0, 4) ? dateFrom.slice(0, 4) : ""),
   };
 
   const [draft, setDraft] = useState<Filters>(initial); // o que está digitado
   const [applied, setApplied] = useState<Filters>(initial); // o que foi buscado
-  const [ideas, setIdeas] = useState<Idea[] | null>(null);
+  const [results, setResults] = useState<Idea[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
@@ -71,7 +70,7 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
         const found = summary.years.map(String);
         setYears(found);
         const first = found[0];
-        if (first !== undefined && !params.has("authorRe")) {
+        if (first !== undefined && !params.has("year") && !dateFrom && !dateTo) {
           setDraft((current) => ({ ...current, year: first }));
           setApplied((current) => ({ ...current, year: first }));
         }
@@ -90,16 +89,16 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
     setError(null);
     const { year, dateFrom, dateTo, exactRe, ...rest } = applied;
     searchIdeas({
-      status, ...rest, ...applyYear(year, dateFrom, dateTo),
+      status: "all", ...rest, ...applyYear(year, dateFrom, dateTo),
       ...(exactRe ? { authorMatch: "exact" } : {}),
     }, controller.signal)
-      .then(setIdeas)
+      .then(setResults)
       .catch((e: unknown) => {
         if (isApiError(e) && e.kind === "aborted") return;
         setError(isApiError(e) ? e.message : "Erro inesperado.");
       });
     return () => controller.abort();
-  }, [years, status, applied, reload]);
+  }, [years, applied, reload]);
 
   // Busca enquanto digita: aplica o que está digitado 250 ms depois da última tecla.
   useEffect(() => {
@@ -113,8 +112,8 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
   }
 
   function clear() {
-    if (params.size > 0) {
-      clearParams();
+    if (params.has("year") || params.has("dateTo") || params.has("dateFrom") || params.has("authorRe")) {
+      reset(status);
       return;
     }
     const cleared = { ...EMPTY_FILTERS, year: years?.[0] ?? "" };
@@ -132,6 +131,12 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
         : { key, dir: key === "ideaNumber" || key === "ideaDate" ? "desc" : "asc" },
     );
   }
+  const matches = (idea: Idea, tab: StatusFilter) => tab === "active"
+    ? idea.status !== "deleted" && idea.status !== "cancelled"
+    : idea.status === tab;
+  const ideas = results?.filter((idea) => matches(idea, status)) ?? null;
+  const { exactRe, ...fields } = applied;
+  const back = new URLSearchParams({ ...fields, status, ...(exactRe ? { authorMatch: "exact" } : {}) });
   const sorted = ideas ? sortIdeas(ideas, sort) : [];
   const current = paginate(sorted, page, pageSize);
   const filtering = Object.values(applied).some(Boolean);
@@ -194,12 +199,11 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
               type="button"
               aria-selected={status === tab.value}
               onClick={() => {
-                setIdeas(null);
                 setStatus(tab.value);
               }}
               className={`idea-list__tab ${status === tab.value ? "idea-list__tab--active" : ""}`.trim()}
             >
-              {tab.label}
+              {tab.label} {results && <span>({results.filter((idea) => matches(idea, tab.value)).length})</span>}
             </button>
           ))}
         </div>
@@ -260,7 +264,7 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
                       <td className="idea-list__cell"><StatusBadge status={idea.status} /></td>
                       <td className="idea-list__cell idea-list__cell--actions">
                         <Link
-                          to={`/ideas/${idea.uid}`}
+                          state={{ listQuery: back.toString() }} to={`/ideas/${idea.uid}`}
                           className="idea-list__view-link"
                           aria-label={`Ver ideia número ${idea.ideaNumber}`}
                         >
@@ -278,7 +282,7 @@ function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
               {current.items.map((idea) => (
                 <li key={idea.uid}>
                   <Link
-                    to={`/ideas/${idea.uid}`}
+                    state={{ listQuery: back.toString() }} to={`/ideas/${idea.uid}`}
                     className="idea-list__card"
                   >
                     <div className="idea-list__card-head">

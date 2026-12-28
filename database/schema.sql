@@ -44,17 +44,8 @@ CREATE TABLE ideas (
 
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ,
-    status               TEXT NOT NULL DEFAULT 'active'
-        CONSTRAINT ck_ideas_status CHECK (status IN ('active', 'cancelled', 'deleted')),
+    status               TEXT NOT NULL DEFAULT 'pending',
     status_reason        TEXT
-        CONSTRAINT ck_ideas_status_reason CHECK (
-            status_reason IS NULL
-            OR (
-                status <> 'active'
-                AND replace(status_reason, chr(160), ' ') ~ '[^[:space:]]'
-                AND char_length(status_reason) <= 500
-            )
-        )
 );
 
 -- Índices para filtrar por autor e ordenar por data da ficha.
@@ -67,8 +58,37 @@ COMMENT ON COLUMN ideas.idea_number IS 'Número sequencial da ideia (exibido com
 COMMENT ON COLUMN ideas.author_re  IS 'RE do autor (texto, apenas dígitos)';
 COMMENT ON COLUMN ideas.idea_date  IS 'Data de preenchimento da ficha física';
 COMMENT ON COLUMN ideas.created_at IS 'Momento do cadastro no sistema';
-COMMENT ON COLUMN ideas.status_reason IS 'Motivo informado ao cancelar ou excluir a ideia (NULL se ativa ou anterior a esta coluna)';
+ALTER TABLE ideas ADD CONSTRAINT ck_ideas_status CHECK (
+    status IN ('pending','in_review','approved','rejected','cancelled','deleted')
+), ADD CONSTRAINT ck_ideas_status_reason CHECK (
+    (status_reason IS NULL AND status <> 'rejected')
+    OR (status_reason IS NOT NULL AND status IN ('rejected','cancelled','deleted')
+        AND char_length(status_reason) <= 500
+        AND replace(status_reason, chr(160), ' ') ~ '[^[:space:]]')
+);
+COMMENT ON COLUMN ideas.status_reason IS 'Justificativa da decisão atual. Retiradas antigas podem não ter motivo.';
 
--- A sequência pode ter lacunas após falhas. Continuidade de planilha exige
--- confirmar o último número antes do primeiro cadastro, sem carga fictícia.
+CREATE TABLE idea_status_history (
+    uid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    idea_uid UUID NOT NULL REFERENCES ideas(uid),
+    previous_status TEXT,
+    new_status TEXT NOT NULL,
+    reason TEXT,
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    initial_snapshot BOOLEAN NOT NULL DEFAULT false
+);
+CREATE INDEX idx_idea_history_date ON idea_status_history (idea_uid, recorded_at DESC);
+
+CREATE FUNCTION record_idea_status() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'UPDATE' AND OLD.status = NEW.status THEN
+        RETURN NEW;
+    END IF;
+    INSERT INTO idea_status_history (idea_uid, previous_status, new_status, reason)
+    VALUES (NEW.uid, OLD.status, NEW.status, NEW.status_reason);
+    RETURN NEW;
+END;
+$$;
+CREATE TRIGGER log_idea_status AFTER INSERT OR UPDATE OF status ON ideas
+FOR EACH ROW EXECUTE FUNCTION record_idea_status();
 COMMIT;

@@ -125,3 +125,12 @@
     @apply mt-1 hidden text-xs text-steel-600 sm:block;
   }
 }
+
+.home__charts {
+  @apply grid min-w-0 gap-6 xl:grid-cols-[1.2fr_1fr];
+  > * { @apply min-w-0; }
+}
+
+.stat {
+  @apply rounded-xl border border-steel-100 bg-white shadow-sm transition-colors hover:border-brand-500;
+}

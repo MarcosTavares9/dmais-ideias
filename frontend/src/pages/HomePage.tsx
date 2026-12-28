@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import ReviewOverview from "../components/ReviewOverview";
 import BarChart from "../components/BarChart";
 import PageHeading from "../components/PageHeading";
 import { useLayout } from "../components/Layout";
@@ -16,13 +17,13 @@ type Drill = { kind: "year" | "month" | "week"; start: string };
 const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const monthTitle = (iso: string) => `${MONTH_NAMES[Number(iso.slice(5, 7)) - 1] ?? ""} de ${iso.slice(0, 4)}`;
 
-function Stat({ label, value, hint }: { label: string; value: number; hint?: string }) {
+function Stat({ to, label, value, hint }: { to: string; label: string; value: number; hint?: string }) {
   return (
-    <Card>
+    <Link className="stat" to={to}>
       <p className="stat__label">{label}</p>
       <p className="stat__value">{value}</p>
       {hint ? <p className="stat__hint">{hint}</p> : null}
-    </Card>
+    </Link>
   );
 }
 
@@ -30,6 +31,7 @@ export default function HomePage() {
   const [summary, setSummary] = useState<IdeaSummary | null>(null);
   const [week, setWeek] = useState<Idea[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [approvedOnly, setApprovedOnly] = useState(false);
   const [period, setPeriod] = useState<Period>("weeks");
   const [reload, setReload] = useState(0);
   // trilha de detalhamento: [] = gráfico geral; [mês] = semanas do mês; [mês, semana] = dias da semana
@@ -52,6 +54,7 @@ export default function HomePage() {
 
   function rankingLink(authorRe: string) {
     const params = new URLSearchParams({ authorRe, authorMatch: "exact", dateTo });
+    if (approvedOnly) params.set("status", "approved");
     if (dateFrom) params.set("dateFrom", dateFrom);
     return `/ideas?${params}`;
   }
@@ -118,7 +121,7 @@ export default function HomePage() {
   let title = "Evolução das ideias";
   let hint: string;
   let rankTitle = "Ranking do mês";
-  let rankHint = "Quem mais teve ideias ativas neste mês.";
+  let rankHint = "Quem mais contribuiu neste mês.";
   if (current && detail) {
     if (current.kind === "year") {
       buckets = monthsOfYear(current.start, dates);
@@ -136,11 +139,11 @@ export default function HomePage() {
       rankTitle = `Ranking da semana de ${formatDate(current.start)}`;
       hint = "Cada barra é um dia, de segunda a domingo.";
     }
-    rankHint = "Quem mais teve ideias ativas neste período.";
+    rankHint = "Quem mais contribuiu neste período.";
   } else if (!current && period === "years" && detail) {
     buckets = yearsOf(dates, currentYear);
     rankTitle = "Ranking geral";
-    rankHint = "Quem mais teve ideias ativas, em todos os anos.";
+    rankHint = "Quem mais contribuiu em todos os anos.";
     hint = "Cada barra é um ano. Clique numa barra para ver os meses dele.";
   } else if (period === "weeks") {
     buckets = summary.weeks.map((w) => ({ start: w.start, end: w.start, label: formatDayMonth(w.start), total: w.total }));
@@ -150,7 +153,10 @@ export default function HomePage() {
     hint = "Cada barra é um mês. Clique numa barra para ver as semanas dele.";
   }
   // Ranking: acompanha o período escolhido; sem detalhe, é o do mês atual (vem do resumo).
-  const ranking = scoped ? rankAuthors((detail ?? []).map((i) => i.authorRe)) : summary.topAuthors;
+  const ranking = scoped
+    ? rankAuthors((detail ?? []).filter((idea) => !approvedOnly || idea.status === "approved").map((idea) => idea.authorRe))
+    : approvedOnly ? summary.approvedAuthors : summary.topAuthors;
+  if (approvedOnly) rankHint = "Ideias aprovadas por autor, pela data da ficha.";
   const data = (buckets ?? []).map((b) => ({ label: b.label, value: b.total }));
   const starts = (buckets ?? []).map((b) => b.start);
   const description = `${title}.`;
@@ -171,53 +177,66 @@ export default function HomePage() {
     >
       <div className="home">
         <div className="home__stats">
-          <Stat label="Ideias ativas" value={summary.totalActive} hint="no total" />
-          <Stat label="Esta semana" value={summary.thisWeek} hint={`desde ${formatDate(summary.weekStart)}`} />
-          <Stat label="Este mês" value={summary.thisMonth} hint={`desde ${formatDate(summary.monthStart)}`} />
+          <Stat to={`/ideas?dateTo=${today}`} label="No programa" value={summary.totalActive} hint="no total" />
+          <Stat to={`/ideas?dateFrom=${summary.weekStart}&dateTo=${today}`} label="Esta semana" value={summary.thisWeek} hint={`desde ${formatDate(summary.weekStart)}`} />
+          <Stat to={`/ideas?dateFrom=${summary.monthStart}&dateTo=${today}`} label="Este mês" value={summary.thisMonth} hint={`desde ${formatDate(summary.monthStart)}`} />
         </div>
 
-        <Card>
-          <div className="home__chart-head">
-            <h2 className="home__title">{title}</h2>
-            {current ? (
-              <Button onClick={() => setTrail((t) => t.slice(0, -1))}>← Voltar</Button>
-            ) : (
-            <div role="group" aria-label="Período do gráfico" className="home__toggle">
-              {(["weeks", "months", "years"] as const).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  aria-pressed={period === p}
-                  onClick={() => {
-                    setPeriod(p);
-                    setTrail([]);
-                  }}
-                  className={`home__toggle-button ${period === p ? "home__toggle-button--active" : ""}`.trim()}
-                >
-                  {p === "weeks" ? "Por semana" : p === "months" ? "Por mês" : "Por ano"}
-                </button>
-              ))}
+        <div className="home__charts">
+          <Card>
+            <div className="home__chart-head">
+              <h2 className="home__title">{title}</h2>
+              {current ? (
+                <Button onClick={() => setTrail((t) => t.slice(0, -1))}>← Voltar</Button>
+              ) : (
+              <div role="group" aria-label="Período do gráfico" className="home__toggle">
+                {(["weeks", "months", "years"] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={period === p}
+                    onClick={() => {
+                      setPeriod(p);
+                      setTrail([]);
+                    }}
+                    className={`home__toggle-button ${period === p ? "home__toggle-button--active" : ""}`.trim()}
+                  >
+                    {p === "weeks" ? "Por semana" : p === "months" ? "Por mês" : "Por ano"}
+                  </button>
+                ))}
+              </div>
+              )}
             </div>
+            {scoped && detailError ? (
+              <Alert kind="error">{detailError}</Alert>
+            ) : (scoped && !detail) || !buckets ? (
+              <Loading />
+            ) : (
+              <BarChart
+                data={data}
+                description={description}
+                highlightLast={!current}
+                {...(current?.kind === "week" ? {} : { onSelect: select })}
+              />
             )}
-          </div>
-          {scoped && detailError ? (
-            <Alert kind="error">{detailError}</Alert>
-          ) : (scoped && !detail) || !buckets ? (
-            <Loading />
-          ) : (
-            <BarChart
-              data={data}
-              description={description}
-              highlightLast={!current}
-              {...(current?.kind === "week" ? {} : { onSelect: select })}
-            />
-          )}
-          <p className="home__chart-hint">{hint}</p>
-        </Card>
+            <p className="home__chart-hint">{hint}</p>
+          </Card>
+
+          <ReviewOverview counts={summary.counts} until={today} />
+        </div>
 
         <div className="home__panels">
           <Card>
-            <h2 className="home__title">{rankTitle}</h2>
+            <div className="home__chart-head">
+              <h2 className="home__title">{rankTitle}</h2>
+              <div className="home__toggle" role="group" aria-label="Tipo de ranking">
+                {["Participação", "Aprovações"].map((label, i) => (
+                  <button key={label} type="button" aria-pressed={approvedOnly === (i === 1)}
+                    className={`home__toggle-button ${approvedOnly === (i === 1) ? "home__toggle-button--active" : ""}`}
+                    onClick={() => setApprovedOnly(i === 1)}>{label}</button>
+                ))}
+              </div>
+            </div>
             <p className="home__subtitle">{rankHint}</p>
             {scoped && !detail ? (
               <p className="home__empty">Carregando…</p>
@@ -250,7 +269,7 @@ export default function HomePage() {
           <Card>
             <div className="home__week-head">
               <h2 className="home__title">Ideias desta semana</h2>
-              <Link to="/ideas" className="home__week-all">Ver todas</Link>
+              <Link to={`/ideas?dateFrom=${summary.weekStart}&dateTo=${today}`} className="home__week-all">Ver todas</Link>
             </div>
             {week === null ? (
               <p className="home__empty">Carregando…</p>

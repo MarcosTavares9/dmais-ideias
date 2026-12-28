@@ -3,7 +3,7 @@ import { sortIdeas } from "./ideaSort";
 import type { Idea } from "../services/api";
 
 const make = (n: number, re: string, date: string, area: string): Idea =>
-  ({ uid: String(n), ideaNumber: n, authorRe: re, ideaDate: date, improvementArea: area, status: "active" }) as Idea;
+  ({ uid: String(n), ideaNumber: n, authorRe: re, ideaDate: date, improvementArea: area, status: "pending" }) as Idea;
 
 const list = [make(1, "000010", "2026-08-03", "Banana"), make(2, "000002", "2026-12-01", "abacate"), make(3, "000002", "2026-10-05", "Cereja")];
 const ids = (l: Idea[]) => l.map((i) => i.ideaNumber);

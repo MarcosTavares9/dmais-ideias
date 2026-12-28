@@ -10,7 +10,22 @@ export interface CreateIdeaInput {
   ideaDate: string; // YYYY-MM-DD
 }
 
-export type IdeaStatus = "active" | "cancelled" | "deleted";
+export const REVIEW_STATUSES = ["pending", "in_review", "approved", "rejected"] as const;
+export type ReviewStatus = typeof REVIEW_STATUSES[number];
+export type IdeaStatus = ReviewStatus | "cancelled" | "deleted";
+export type StatusFilter = IdeaStatus | "active";
+
+export interface StatusEvent {
+  previousStatus: IdeaStatus | null;
+  newStatus: IdeaStatus;
+  reason: string | null;
+  recordedAt: string;
+  initialSnapshot: boolean;
+}
+
+function isStatus(value: unknown): value is IdeaStatus {
+  return value === "cancelled" || value === "deleted" || REVIEW_STATUSES.some((status) => status === value);
+}
 
 export function isIdeaUid(value: unknown): value is string {
   return typeof value === "string"
@@ -21,7 +36,8 @@ export interface Idea extends CreateIdeaInput {
   uid: string;
   ideaNumber: number;
   status: IdeaStatus;
-  statusReason: string | null; // motivo do cancelamento ou da exclusão
+  history?: StatusEvent[];
+  statusReason: string | null; // justificativa da situação atual
   updatedAt: string | null;
   createdAt: string; // ISO 8601 UTC
 }
@@ -171,7 +187,11 @@ function isIdea(value: unknown): value is Idea {
     isRecord(value) &&
     isIdeaUid(value.uid) &&
     Number.isInteger(value.ideaNumber) &&
-    (value.status === "active" || value.status === "cancelled" || value.status === "deleted") &&
+    isStatus(value.status) &&
+    (value.history === undefined || (Array.isArray(value.history) && value.history.every((event) =>
+      isRecord(event) && isStatus(event.newStatus) && (event.previousStatus === null || isStatus(event.previousStatus))
+      && typeof event.recordedAt === "string" && typeof event.initialSnapshot === "boolean"
+      && (event.reason === null || typeof event.reason === "string")))) &&
     (value.statusReason === null || typeof value.statusReason === "string") &&
     (value.updatedAt === null || typeof value.updatedAt === "string") &&
     typeof value.authorRe === "string" &&
@@ -188,7 +208,7 @@ function invalidResponse(status?: number): ApiError {
   return new ApiError("invalid-response", GENERIC_MESSAGES["invalid-response"], status);
 }
 
-export async function listIdeas(signal?: AbortSignal, filter: IdeaStatus = "active"): Promise<Idea[]> {
+export async function listIdeas(signal?: AbortSignal, filter: StatusFilter = "active"): Promise<Idea[]> {
   const path = filter === "active" ? "/ideas" : `/ideas?status=${filter}`;
   const { data, status } = await request(path, { signal });
   if (!Array.isArray(data) || !data.every(isIdea)) throw invalidResponse(status);
@@ -197,7 +217,7 @@ export async function listIdeas(signal?: AbortSignal, filter: IdeaStatus = "acti
 
 // Filtros da busca. Campos vazios são ignorados; os filtros se combinam (E).
 export interface IdeaSearch {
-  status?: IdeaStatus;
+  status?: StatusFilter | "all";
   authorRe?: string;
   authorMatch?: "exact"; // sem este parâmetro, busca por trecho
   ideaDate?: string; // data exata da ficha (AAAA-MM-DD)
@@ -259,7 +279,12 @@ export async function restoreIdea(
   signal?: AbortSignal,
   confirmExistingUid?: string,
 ): Promise<Idea> {
-  return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "active" }, signal, confirmExistingUid });
+  return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "pending" }, signal, confirmExistingUid });
+}
+
+export function reviewIdea(uid: string, status: Exclude<ReviewStatus, "pending">, reason: string) {
+  const body = status === "rejected" ? { status, reason } : { status };
+  return requestIdea(ideaPath(uid), { method: "PATCH", body });
 }
 
 export interface PeriodCount {
@@ -276,6 +301,8 @@ export interface IdeaSummary {
   thisMonth: number;
   weeks: PeriodCount[]; // da mais antiga para a atual
   months: PeriodCount[];
+  counts: Record<ReviewStatus, number>;
+  approvedAuthors: { authorRe: string; total: number }[];
   topAuthors: { authorRe: string; total: number }[]; // ranking do mês atual
   years: number[]; // anos com fichas, do mais recente para o mais antigo
 }
@@ -300,6 +327,10 @@ export async function getSummary(signal?: AbortSignal): Promise<IdeaSummary> {
     !isPeriodList(data.months) ||
     !Array.isArray(data.years) ||
     !data.years.every((y) => Number.isInteger(y)) ||
+    !isRecord(data.counts) ||
+    !REVIEW_STATUSES.every((key) => isRecord(data.counts) && Number.isInteger(data.counts[key])) ||
+    !Array.isArray(data.approvedAuthors) ||
+    !data.approvedAuthors.every((a) => isRecord(a) && typeof a.authorRe === "string" && Number.isInteger(a.total)) ||
     !Array.isArray(data.topAuthors) ||
     !data.topAuthors.every((a) => isRecord(a) && typeof a.authorRe === "string" && Number.isInteger(a.total))
   ) {
