@@ -75,7 +75,7 @@
   @apply flex items-center gap-3;
 
   &__mark {
-    @apply h-9 w-9 shrink-0;
+    @apply h-9 w-9 shrink-0 rounded-full;
   }
 
   &__text {

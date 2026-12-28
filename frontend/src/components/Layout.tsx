@@ -32,21 +32,10 @@ function navClass({ isActive }: { isActive: boolean }): string {
   return isActive ? "nav-item nav-item--active" : "nav-item";
 }
 
-function BrandMark() {
-  // Alvo de círculos concêntricos, em referência ao tema visual da empresa.
-  return (
-    <svg aria-hidden="true" viewBox="0 0 32 32" className="brand__mark" fill="none">
-      <circle cx="16" cy="16" r="14" stroke="#8ccaf6" strokeWidth="2" />
-      <circle cx="16" cy="16" r="9" stroke="#4db3f2" strokeWidth="2" />
-      <circle cx="16" cy="16" r="4" fill="#ffffff" />
-    </svg>
-  );
-}
-
 function Brand() {
   return (
     <Link to="/" className="brand" aria-label="D+Ideias, início">
-      <BrandMark />
+      <img src="/favicon.jpeg" alt="" className="brand__mark" />
       <span className="brand__text">
         <span className="brand__name">
           D<span className="brand__plus">+</span>Ideias
