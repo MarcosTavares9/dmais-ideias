@@ -5,10 +5,12 @@ import StatusBadge from "../components/StatusBadge";
 import { useLayout } from "../components/Layout";
 import { Alert, Button, Card, Loading } from "../components/ui";
 import { formatDate, truncate } from "../lib/format";
+import { DEFAULT_SORT, SORT_LABELS, sortIdeas, type Sort, type SortKey } from "../lib/ideaSort";
 import { isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
 
 const EMPTY_FILTERS = { authorRe: "", ideaDate: "", dateFrom: "", dateTo: "" };
 type Filters = typeof EMPTY_FILTERS;
+const sameFilters = (a: Filters, b: Filters) => (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
 
 const STATUS_TABS: { value: IdeaStatus; label: string }[] = [
   { value: "active", label: "Ativas" },
@@ -31,10 +33,10 @@ export default function IdeaListPage() {
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
 
   useEffect(() => {
     const controller = new AbortController();
-    setIdeas(null);
     setError(null);
     searchIdeas({ status, ...applied }, controller.signal)
       .then(setIdeas)
@@ -44,6 +46,12 @@ export default function IdeaListPage() {
       });
     return () => controller.abort();
   }, [status, applied, reload]);
+
+  // Busca enquanto digita: aplica o que está digitado 250 ms depois da última tecla.
+  useEffect(() => {
+    const timer = setTimeout(() => setApplied((current) => (sameFilters(current, draft) ? current : draft)), 250);
+    return () => clearTimeout(timer);
+  }, [draft]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -57,6 +65,15 @@ export default function IdeaListPage() {
 
   const set = (key: keyof Filters) => (e: { target: { value: string } }) =>
     setDraft((current) => ({ ...current, [key]: e.target.value }));
+  // Clicar na coluna ordena por ela; clicar de novo inverte a direção.
+  function sortBy(key: SortKey) {
+    setSort((current) =>
+      current.key === key
+        ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
+        : { key, dir: key === "ideaNumber" || key === "ideaDate" ? "desc" : "asc" },
+    );
+  }
+  const sorted = ideas ? sortIdeas(ideas, sort) : [];
   const filtering = Object.values(applied).some((v) => v.trim() !== "");
 
   return (
@@ -74,7 +91,7 @@ export default function IdeaListPage() {
                 <input
                   id="f-re"
                   inputMode="numeric"
-                  placeholder="ex.: 542"
+                  placeholder="ex.: 43"
                   value={draft.authorRe}
                   onChange={set("authorRe")}
                   className={fieldClass}
@@ -93,7 +110,6 @@ export default function IdeaListPage() {
                 <input id="f-to" type="date" value={draft.dateTo} onChange={set("dateTo")} className={fieldClass} />
               </div>
             </div>
-            <p className="mt-2 text-xs text-steel-600">No RE, os zeros à esquerda não importam: 542 encontra 000542.</p>
             <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button onClick={clear}>Limpar</Button>
               <Button type="submit" variant="primary">Buscar</Button>
@@ -101,14 +117,17 @@ export default function IdeaListPage() {
           </form>
         </Card>
 
-        <div role="tablist" aria-label="Situação" className="flex gap-1 overflow-x-auto border-b border-steel-200">
+        <div role="tablist" aria-label="Situação" className="flex gap-1 border-b border-steel-200">
           {STATUS_TABS.map((tab) => (
             <button
               key={tab.value}
               role="tab"
               type="button"
               aria-selected={status === tab.value}
-              onClick={() => setStatus(tab.value)}
+              onClick={() => {
+                setIdeas(null);
+                setStatus(tab.value);
+              }}
               className={`-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold ${
                 status === tab.value
                   ? "border-brand-600 text-brand-600"
@@ -133,25 +152,41 @@ export default function IdeaListPage() {
           </Alert>
         ) : (
           <>
-            <p className="text-sm text-steel-600" aria-live="polite">
-              {ideas.length} {ideas.length === 1 ? "ideia encontrada" : "ideias encontradas"}
-            </p>
+            <div>
+              <p className="text-sm text-steel-600" aria-live="polite">
+                {ideas.length} {ideas.length === 1 ? "ideia encontrada" : "ideias encontradas"}
+              </p>
+            </div>
 
             {/* Tabela no computador e no tablet */}
             <div className="hidden overflow-hidden rounded-xl border border-steel-100 bg-white shadow-sm md:block">
               <table className="w-full text-left text-sm">
                 <thead className="bg-steel-50 text-xs uppercase tracking-wide text-steel-600">
                   <tr>
-                    <th className="px-4 py-3">Nº</th>
-                    <th className="px-4 py-3">RE</th>
-                    <th className="px-4 py-3">O que pode ser melhorado</th>
-                    <th className="px-4 py-3">Data da ficha</th>
-                    <th className="px-4 py-3">Situação</th>
+                    {(["ideaNumber", "authorRe", "improvementArea", "ideaDate", "status"] as SortKey[]).map((key) => (
+                      <th
+                        key={key}
+                        scope="col"
+                        aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
+                        className="px-4 py-3"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => sortBy(key)}
+                          className="inline-flex items-center gap-1 font-semibold uppercase tracking-wide hover:text-navy-900"
+                        >
+                          {SORT_LABELS[key]}
+                          <span aria-hidden="true" className={sort.key === key ? "text-brand-600" : "text-steel-400"}>
+                            {sort.key === key ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}
+                          </span>
+                        </button>
+                      </th>
+                    ))}
                     <th className="px-4 py-3"><span className="sr-only">Ações</span></th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-steel-100">
-                  {ideas.map((idea) => (
+                  {sorted.map((idea) => (
                     <tr key={idea.uid} className="hover:bg-brand-50">
                       <td className="whitespace-nowrap px-4 py-3 font-semibold text-navy-900">{idea.ideaNumber}</td>
                       <td className="whitespace-nowrap px-4 py-3">{idea.authorRe}</td>
@@ -175,7 +210,7 @@ export default function IdeaListPage() {
 
             {/* Cartões no celular */}
             <ul className="space-y-3 md:hidden">
-              {ideas.map((idea) => (
+              {sorted.map((idea) => (
                 <li key={idea.uid}>
                   <Link
                     to={`/ideas/${idea.uid}`}

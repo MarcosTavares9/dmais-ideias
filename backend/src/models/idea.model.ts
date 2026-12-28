@@ -26,6 +26,7 @@ export interface Idea extends CreateIdeaInput {
   uid: string;
   ideaNumber: number;
   status: IdeaStatus;
+  statusReason: string | null; // motivo do cancelamento ou da exclusão (vazio em ideias ativas e antigas)
   updatedAt: string | null;
   createdAt: string; // ISO 8601
 }
@@ -35,6 +36,7 @@ export interface IdeaRow {
   uid: string;
   idea_number: number;
   status: IdeaStatus;
+  status_reason: string | null;
   updated_at: Date | null;
   author_re: string;
   improvement_area: string;
@@ -50,6 +52,7 @@ export function toIdea(row: IdeaRow): Idea {
     uid: row.uid,
     ideaNumber: row.idea_number,
     status: row.status,
+    statusReason: row.status_reason,
     updatedAt: row.updated_at?.toISOString() ?? null,
     authorRe: row.author_re,
     improvementArea: row.improvement_area,

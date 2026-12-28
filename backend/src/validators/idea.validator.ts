@@ -8,7 +8,7 @@ const MAX_RE_LENGTH = 64;
 // Espaços e caracteres invisíveis sozinhos não preenchem a ficha.
 const BLANK_PATTERN = /^[\p{White_Space}\p{Default_Ignorable_Code_Point}]*$/u;
 
-function textField(label: string) {
+function textField(label: string, maxLength = MAX_TEXT_LENGTH) {
   return z
     .string({ error: `${label}: informe um texto.` })
     .trim()
@@ -18,8 +18,8 @@ function textField(label: string) {
     .refine((value) => !BLANK_PATTERN.test(value), {
       error: `${label}: não pode ficar vazio.`,
     })
-    .refine((value) => [...value].length <= MAX_TEXT_LENGTH, {
-      error: `${label}: deve ter no máximo ${MAX_TEXT_LENGTH} caracteres.`,
+    .refine((value) => [...value].length <= maxLength, {
+      error: `${label}: deve ter no máximo ${maxLength} caracteres.`,
     });
 }
 
@@ -118,8 +118,30 @@ export function parseIdeaFilters(rawQuery: unknown): IdeaFilters {
 }
 
 // PATCH: "cancelled" registra a desistência e "active" restaura uma ideia retirada.
-export function parseStatusChange(body: unknown): "cancelled" | "active" {
-  const result = z.strictObject({ status: z.enum(["cancelled", "active"]) }).safeParse(body);
-  if (!result.success) throw new HttpError(400, "Envie apenas o status: cancelled ou active.");
-  return result.data.status;
+const MAX_REASON_LENGTH = 500;
+const reasonField = textField("Motivo", MAX_REASON_LENGTH);
+
+export type StatusChange = { status: "cancelled"; reason: string } | { status: "active" };
+
+// PATCH: cancelar exige o motivo; reativar não aceita motivo.
+export function parseStatusChange(body: unknown): StatusChange {
+  const result = z
+    .discriminatedUnion("status", [
+      z.strictObject({ status: z.literal("cancelled"), reason: reasonField }),
+      z.strictObject({ status: z.literal("active") }),
+    ])
+    .safeParse(body);
+  if (result.success) return result.data;
+  const reasonIssue = result.error.issues.find((issue) => issue.path[0] === "reason");
+  if (reasonIssue || (typeof body === "object" && body !== null && (body as { status?: unknown }).status === "cancelled")) {
+    throw invalidData(result.error);
+  }
+  throw new HttpError(400, "Envie o status: cancelled (com o motivo) ou active.");
+}
+
+// DELETE: o motivo da exclusão vai no corpo, como {"reason": "..."}.
+export function parseDeletion(body: unknown): string {
+  const result = z.strictObject({ reason: reasonField }).safeParse(body ?? {});
+  if (!result.success) throw invalidData(result.error);
+  return result.data.reason;
 }

@@ -21,6 +21,7 @@ export interface Idea extends CreateIdeaInput {
   uid: string;
   ideaNumber: number;
   status: IdeaStatus;
+  statusReason: string | null; // motivo do cancelamento ou da exclusão
   updatedAt: string | null;
   createdAt: string; // ISO 8601 UTC
 }
@@ -171,6 +172,7 @@ function isIdea(value: unknown): value is Idea {
     isIdeaUid(value.uid) &&
     Number.isInteger(value.ideaNumber) &&
     (value.status === "active" || value.status === "cancelled" || value.status === "deleted") &&
+    (value.statusReason === null || typeof value.statusReason === "string") &&
     (value.updatedAt === null || typeof value.updatedAt === "string") &&
     typeof value.authorRe === "string" &&
     typeof value.improvementArea === "string" &&
@@ -246,8 +248,8 @@ export async function updateIdea(
   return requestIdea(ideaPath(uid), { method: "PUT", body: input, signal, confirmExistingUid });
 }
 
-export async function cancelIdea(uid: string, signal?: AbortSignal): Promise<Idea> {
-  return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "cancelled" }, signal });
+export async function cancelIdea(uid: string, reason: string, signal?: AbortSignal): Promise<Idea> {
+  return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "cancelled", reason }, signal });
 }
 
 // Volta uma ideia cancelada ou excluída para ativa. Pode lançar DuplicateIdeaError.
@@ -302,8 +304,8 @@ export async function getSummary(signal?: AbortSignal): Promise<IdeaSummary> {
   return data as unknown as IdeaSummary;
 }
 
-export async function deleteIdea(uid: string, signal?: AbortSignal): Promise<Idea> {
-  return requestIdea(ideaPath(uid), { method: "DELETE", signal });
+export async function deleteIdea(uid: string, reason: string, signal?: AbortSignal): Promise<Idea> {
+  return requestIdea(ideaPath(uid), { method: "DELETE", body: { reason }, signal });
 }
 
 // GET /health (503 é um resultado válido: serviço indisponível)

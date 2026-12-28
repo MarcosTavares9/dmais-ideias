@@ -45,7 +45,16 @@ CREATE TABLE ideas (
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ,
     status               TEXT NOT NULL DEFAULT 'active'
-        CONSTRAINT ck_ideas_status CHECK (status IN ('active', 'cancelled', 'deleted'))
+        CONSTRAINT ck_ideas_status CHECK (status IN ('active', 'cancelled', 'deleted')),
+    status_reason        TEXT
+        CONSTRAINT ck_ideas_status_reason CHECK (
+            status_reason IS NULL
+            OR (
+                status <> 'active'
+                AND replace(status_reason, chr(160), ' ') ~ '[^[:space:]]'
+                AND char_length(status_reason) <= 500
+            )
+        )
 );
 
 -- Índices para filtrar por autor e ordenar por data da ficha.
@@ -58,6 +67,7 @@ COMMENT ON COLUMN ideas.idea_number IS 'Número sequencial da ideia (exibido com
 COMMENT ON COLUMN ideas.author_re  IS 'RE do autor (texto, apenas dígitos)';
 COMMENT ON COLUMN ideas.idea_date  IS 'Data de preenchimento da ficha física';
 COMMENT ON COLUMN ideas.created_at IS 'Momento do cadastro no sistema';
+COMMENT ON COLUMN ideas.status_reason IS 'Motivo informado ao cancelar ou excluir a ideia (NULL se ativa ou anterior a esta coluna)';
 
 -- A sequência pode ter lacunas após falhas. Continuidade de planilha exige
 -- confirmar o último número antes do primeiro cadastro, sem carga fictícia.

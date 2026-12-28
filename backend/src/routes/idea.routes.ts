@@ -26,4 +26,4 @@ ideaRouter.get("/ideas/summary", getIdeaSummary);
 ideaRouter.get("/ideas/:uid", getIdeaDetail);
 ideaRouter.put("/ideas/:uid", requireJsonContentType, jsonParser, putIdea);
 ideaRouter.patch("/ideas/:uid", requireJsonContentType, jsonParser, changeIdeaStatus);
-ideaRouter.delete("/ideas/:uid", deleteIdea);
+ideaRouter.delete("/ideas/:uid", requireJsonContentType, jsonParser, deleteIdea);

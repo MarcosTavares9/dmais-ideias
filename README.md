@@ -2,7 +2,7 @@
 
 MVP web que substitui a planilha da Gestão da Qualidade no programa **D+Ideias**. O operador digita as fichas de papel já preenchidas. Cada ideia recebe um **número único e sequencial** ("Ideia 1", "Ideia 2"...).
 
-**Funcionalidades:** tela inicial com resumo e gráfico por semana e por mês · listagem com busca · detalhes · nova ideia · edição · cancelamento por desistência · exclusão lógica · **restaurar** ideias retiradas · aviso de ficha repetida. Funciona em computador e em celular.
+**Funcionalidades:** tela inicial com resumo e gráfico por semana e por mês (clique na barra para ver as semanas de um mês e os dias de uma semana) · listagem com busca e ordenação · duas páginas (listagem e detalhes), com nova ideia e edição em modal · detalhes · nova ideia · edição · cancelamento por desistência e exclusão lógica, ambos com **motivo obrigatório** · **restaurar** ideias retiradas · aviso de ficha repetida. Funciona em computador e em celular.
 
 ## Tecnologias
 
@@ -112,13 +112,13 @@ JSON em `camelCase`, rotas na raiz.
 | `GET /ideas/:uid` | Detalhe |
 | `POST /ideas` | Cadastra. Responde `201`, ou `409` se já houver ficha do mesmo autor na mesma data |
 | `PUT /ideas/:uid` | Corrige uma ficha ativa |
-| `PATCH /ideas/:uid` | `{"status":"cancelled"}`: desistência do autor. `{"status":"active"}`: restaura uma ideia cancelada ou excluída |
+| `PATCH /ideas/:uid` | `{"status":"cancelled","reason":"..."}`: desistência do autor (o **motivo é obrigatório**, até 500 caracteres). `{"status":"active"}`: restaura uma ideia cancelada ou excluída |
 | `GET /ideas/summary` | Resumo da tela inicial: totais, 12 semanas, 6 meses e ranking de RE do mês |
-| `DELETE /ideas/:uid` | Exclusão lógica (duplicata ou erro de digitação) |
+| `DELETE /ideas/:uid` | Exclusão lógica (duplicata ou erro de digitação). Corpo obrigatório: `{"reason":"..."}` (**motivo**, até 500 caracteres) |
 
 Corpo de `POST` e `PUT`: `authorRe`, `improvementArea`, `currentProcess`, `proposedImprovement`, `expectedBenefit`, `ideaDate` (`AAAA-MM-DD`).
 
-**Filtros de `GET /ideas`** (opcionais, combinados): `authorRe` (sem zeros à esquerda: `542` encontra `000542`), `ideaDate`, `dateFrom` e `dateTo`, `ideaNumber`, `status`.
+**Filtros de `GET /ideas`** (opcionais, combinados): `authorRe` (busca por trecho, em qualquer posição: `42` encontra `000542` e `004042`), `ideaDate`, `dateFrom` e `dateTo`, `ideaNumber`, `status`.
 
 ```bash
 curl 'http://localhost:3000/ideas?authorRe=000542&ideaDate=2026-12-28'
@@ -140,7 +140,7 @@ frontend/src/
   components/   formulário, aviso de duplicidade, janela, etiquetas
   services/     cliente tipado da API
   lib/          formatação de datas e textos
-database/       schema.sql, seed.sql, migrate-ideas-uid.sql
+database/       schema.sql, seed.sql, seed-demo.sql, migrate-ideas-uid.sql, migrations/
 docs/           DER
 ```
 
@@ -152,4 +152,6 @@ docs/           DER
 - **Sem paginação** na listagem, aceitável para o volume de um MVP.
 - **Sem CORS:** em desenvolvimento o proxy do Vite resolve. Para servir o build do frontend separadamente, será preciso um proxy reverso ou configurar CORS.
 - **Testes de integração com o banco** ainda não estão automatizados; a regra de ficha repetida e os filtros foram verificados manualmente em um esquema temporário do PostgreSQL.
+- `database/migrations/001-motivo-cancelamento-exclusao.sql` serve a quem criou o banco antes do motivo de cancelamento e exclusão (adiciona a coluna `status_reason`, sem apagar dados; pode rodar de novo). Instalações novas já vêm com ela no `schema.sql`.
+- `database/seed-demo.sql` é opcional: 50 ideias fictícias (10 por mês, de agosto a dezembro de 2026) para ver o gráfico. Rode uma vez só.
 - `database/migrate-ideas-uid.sql` serve apenas a quem tem a versão antiga da tabela (com `id`). Instalações novas usam só o `schema.sql`.

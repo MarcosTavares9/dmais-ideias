@@ -4,6 +4,7 @@ import {
   parseIdeaFilters,
   parseIdeaInput,
   parseIdeaUid,
+  parseDeletion,
   parseStatusChange,
 } from "./idea.validator.js";
 
@@ -151,15 +152,35 @@ describe("parseIdeaFilters", () => {
 });
 
 describe("parseStatusChange", () => {
-  it("aceita cancelled e active", () => {
-    expect(parseStatusChange({ status: "cancelled" })).toBe("cancelled");
-    expect(parseStatusChange({ status: "active" })).toBe("active");
+  it("aceita cancelled com motivo e active sem motivo", () => {
+    expect(parseStatusChange({ status: "cancelled", reason: "  Duplicada  " })).toEqual({ status: "cancelled", reason: "Duplicada" });
+    expect(parseStatusChange({ status: "active" })).toEqual({ status: "active" });
   });
 
-  it.each([{}, { status: "deleted" }, { status: "xyz" }, { status: "cancelled", x: 1 }, null, "cancelled"])(
+  it("exige o motivo ao cancelar, informando o campo", () => {
+    for (const body of [{ status: "cancelled" }, { status: "cancelled", reason: "   " }, { status: "cancelled", reason: "x".repeat(501) }]) {
+      const error = failure(() => parseStatusChange(body));
+      expect(error.status).toBe(400);
+      expect(error.fieldErrors?.[0]?.field).toBe("reason");
+    }
+  });
+
+  it.each([{}, { status: "deleted" }, { status: "xyz" }, { status: "cancelled", reason: "ok", x: 1 }, { status: "active", reason: "ok" }, null, "cancelled"])(
     "recusa %j",
     (body) => {
       expect(() => parseStatusChange(body)).toThrow(HttpError);
+    },
+  );
+});
+
+describe("parseDeletion", () => {
+  it("devolve o motivo sem espaços nas pontas", () => {
+    expect(parseDeletion({ reason: "  Ficha lançada por engano " })).toBe("Ficha lançada por engano");
+  });
+  it.each([undefined, null, {}, { reason: "" }, { reason: "\u00a0 " }, { reason: 5 }, { reason: "ok", extra: 1 }, { reason: "x".repeat(501) }])(
+    "recusa %j",
+    (body) => {
+      expect(() => parseDeletion(body)).toThrow(HttpError);
     },
   );
 });

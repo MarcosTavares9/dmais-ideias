@@ -9,7 +9,7 @@ import {
   updateIdea,
   withdrawIdea,
 } from "../services/idea.service.js";
-import { parseIdeaFilters, parseIdeaInput, parseIdeaUid, parseStatusChange } from "../validators/idea.validator.js";
+import { parseDeletion, parseIdeaFilters, parseIdeaInput, parseIdeaUid, parseStatusChange } from "../validators/idea.validator.js";
 
 // UID da ficha existente que o operador já viu e decidiu manter (cabeçalho opcional).
 function readConfirmation(req: Request): string | undefined {
@@ -63,8 +63,9 @@ export async function putIdea(req: Request, res: Response): Promise<void> {
 
 export async function changeIdeaStatus(req: Request, res: Response): Promise<void> {
   const uid = parseIdeaUid(req.params.uid);
-  if (parseStatusChange(req.body) === "cancelled") {
-    res.json(await withdrawIdea(uid, "cancelled"));
+  const change = parseStatusChange(req.body);
+  if (change.status === "cancelled") {
+    res.json(await withdrawIdea(uid, "cancelled", change.reason));
     return;
   }
   const result = await reactivateIdea(uid, readConfirmation(req));
@@ -80,5 +81,6 @@ export async function getIdeaSummary(_req: Request, res: Response): Promise<void
 }
 
 export async function deleteIdea(req: Request, res: Response): Promise<void> {
-  res.json(await withdrawIdea(parseIdeaUid(req.params.uid), "deleted"));
+  const uid = parseIdeaUid(req.params.uid);
+  res.json(await withdrawIdea(uid, "deleted", parseDeletion(req.body)));
 }

@@ -2,7 +2,7 @@ import type { PoolClient } from "pg";
 import { pool } from "../database/pool.js";
 import { toIdea, type CreateIdeaInput, type Idea, type IdeaFilters, type IdeaRow, type IdeaStatus } from "../models/idea.model.js";
 
-const COLUMNS = `uid, idea_number, status, updated_at, author_re, improvement_area,
+const COLUMNS = `uid, idea_number, status, status_reason, updated_at, author_re, improvement_area,
   current_process, proposed_improvement, expected_benefit, idea_date, created_at`;
 
 function ideaValues(input: CreateIdeaInput): string[] {
@@ -78,7 +78,7 @@ export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
     conditions.push(condition.replace("?", `$${params.length}`));
   };
   // O RE é comparado sem zeros à esquerda: buscar 542 encontra 000542.
-  if (filters.authorRe !== undefined) add("ltrim(author_re, '0') = ltrim(?, '0')", filters.authorRe);
+  if (filters.authorRe !== undefined) add("position(? in author_re) > 0", filters.authorRe); // contém o trecho digitado (início, meio ou fim)
   if (filters.ideaDate !== undefined) add("idea_date = ?", filters.ideaDate);
   if (filters.dateFrom !== undefined) add("idea_date >= ?", filters.dateFrom);
   if (filters.dateTo !== undefined) add("idea_date <= ?", filters.dateTo);
@@ -156,11 +156,11 @@ export async function replaceIdea(
   }
 }
 
-export async function retireIdea(uid: string, status: "deleted" | "cancelled"): Promise<Idea | null> {
+export async function retireIdea(uid: string, status: "deleted" | "cancelled", reason: string): Promise<Idea | null> {
   const { rows } = await pool.query<IdeaRow>(
-    `UPDATE ideas SET status = $2, updated_at = now()
+    `UPDATE ideas SET status = $2, status_reason = $3, updated_at = now()
      WHERE uid = $1 AND status = 'active' RETURNING ${COLUMNS}`,
-    [uid, status],
+    [uid, status, reason],
   );
   return rows[0] ? toIdea(rows[0]) : null;
 }
@@ -208,7 +208,7 @@ export async function restoreIdea(uid: string, confirmExistingUid?: string): Pro
     }
 
     const { rows } = await client.query<IdeaRow>(
-      `UPDATE ideas SET status = 'active', updated_at = now() WHERE uid = $1 RETURNING ${COLUMNS}`,
+      `UPDATE ideas SET status = 'active', status_reason = NULL, updated_at = now() WHERE uid = $1 RETURNING ${COLUMNS}`,
       [uid],
     );
     if (!rows[0]) throw new Error("Restauração sem retorno.");

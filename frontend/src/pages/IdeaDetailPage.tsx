@@ -65,6 +65,7 @@ export default function IdeaDetailPage() {
   const [action, setAction] = useState<Action | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateIdeaError | null>(null);
   const [editing, setEditing] = useState(false);
+  const [reason, setReason] = useState(""); // motivo digitado ao cancelar ou excluir
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -102,13 +103,14 @@ export default function IdeaDetailPage() {
       const id = uid as string;
       const updated =
         kind === "cancel"
-          ? await cancelIdea(id)
+          ? await cancelIdea(id, reason)
           : kind === "delete"
-            ? await deleteIdea(id)
+            ? await deleteIdea(id, reason)
             : await restoreIdea(id, undefined, confirmUid);
       setIdea(updated);
       setAction(null);
       setDuplicate(null);
+      setReason("");
       if (kind === "restore") setNotice("Ideia restaurada.");
     } catch (e) {
       if (e instanceof DuplicateIdeaError) {
@@ -124,6 +126,13 @@ export default function IdeaDetailPage() {
   }
 
   const active = idea.status === "active";
+  const needsReason = action === "cancel" || action === "delete";
+  const reasonMissing = needsReason && reason.trim() === "";
+  const openAction = (kind: Action) => {
+    setReason("");
+    setActionError(null);
+    setAction(kind);
+  };
 
   return (
     <PageHeading
@@ -134,11 +143,11 @@ export default function IdeaDetailPage() {
           {active ? (
             <>
               <Button onClick={() => setEditing(true)}>Editar</Button>
-              <Button onClick={() => setAction("cancel")}>Cancelar ideia</Button>
-              <Button variant="danger" onClick={() => setAction("delete")}>Excluir</Button>
+              <Button onClick={() => openAction("cancel")}>Cancelar ideia</Button>
+              <Button variant="danger" onClick={() => openAction("delete")}>Excluir</Button>
             </>
           ) : (
-            <Button variant="primary" onClick={() => setAction("restore")}>Restaurar ideia</Button>
+            <Button variant="primary" onClick={() => openAction("restore")}>Restaurar ideia</Button>
           )}
         </div>
       }
@@ -147,7 +156,11 @@ export default function IdeaDetailPage() {
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {!active ? (
           <Alert kind="info">
-            Esta ideia está {idea.status === "cancelled" ? "cancelada" : "excluída"}. Para editá-la, restaure-a primeiro.
+            <p>Esta ideia está {idea.status === "cancelled" ? "cancelada" : "excluída"}. Para editá-la, restaure-a primeiro.</p>
+            <p className="mt-1 whitespace-pre-wrap break-words">
+              <strong>Motivo {idea.status === "cancelled" ? "do cancelamento" : "da exclusão"}:</strong>{" "}
+              {idea.statusReason ?? "sem motivo registrado (ficha anterior a este campo)."}
+            </p>
           </Alert>
         ) : null}
 
@@ -184,7 +197,7 @@ export default function IdeaDetailPage() {
               <Button
                 variant={ACTIONS[action].danger ? "danger" : "primary"}
                 onClick={() => void run(action)}
-                disabled={busy}
+                disabled={busy || reasonMissing}
               >
                 {busy ? "Aguarde…" : ACTIONS[action].button}
               </Button>
@@ -194,6 +207,24 @@ export default function IdeaDetailPage() {
           <p>
             Ficha nº {idea.ideaNumber}. {ACTIONS[action].text}
           </p>
+          {needsReason ? (
+            <div className="mt-4">
+              <label htmlFor="reason" className="block text-xs font-semibold uppercase tracking-wide text-steel-600">
+                {action === "cancel" ? "Motivo do cancelamento" : "Motivo da exclusão"} (obrigatório)
+              </label>
+              <textarea
+                id="reason"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+                maxLength={500}
+                rows={3}
+                required
+                autoFocus
+                className="mt-1 w-full rounded-md border border-steel-200 bg-white px-3 py-2 text-steel-900"
+              />
+              <p className="mt-1 text-xs text-steel-600">{reason.length}/500</p>
+            </div>
+          ) : null}
           {actionError ? <div className="mt-3"><Alert kind="error">{actionError}</Alert></div> : null}
         </Modal>
       ) : null}

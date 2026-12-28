@@ -43,8 +43,8 @@ export async function updateIdea(
   }
 }
 
-export async function withdrawIdea(uid: string, status: "deleted" | "cancelled"): Promise<Idea> {
-  const updated = await retireIdea(uid, status);
+export async function withdrawIdea(uid: string, status: "deleted" | "cancelled", reason: string): Promise<Idea> {
+  const updated = await retireIdea(uid, status, reason);
   if (updated) return updated;
   const current = await getIdea(uid);
   if (current.status === status) return current;
