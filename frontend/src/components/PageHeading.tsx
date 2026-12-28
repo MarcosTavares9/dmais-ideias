@@ -6,7 +6,7 @@ interface PageHeadingProps {
   children?: ReactNode;
 }
 
-// Cabeçalho padrão de página e área discreta reservada ao conteúdo.
+// Cabeçalho padrão de página. O conteúdo opcional aparece logo abaixo do título.
 export default function PageHeading({ title, description, children }: PageHeadingProps) {
   return (
     <section>
@@ -14,13 +14,9 @@ export default function PageHeading({ title, description, children }: PageHeadin
         <h1 className="font-display text-3xl font-black uppercase tracking-tight text-steel-900 sm:text-4xl">
           {title}
         </h1>
-        {description ? (
-          <p className="mt-1 max-w-2xl text-steel-600">{description}</p>
-        ) : null}
+        {description ? <p className="mt-1 max-w-2xl text-steel-600">{description}</p> : null}
       </div>
-      <div className="mt-8 rounded-sm border-2 border-dashed border-steel-200 bg-white p-8 text-center text-sm text-steel-600">
-        {children}
-      </div>
+      {children ? <div className="mt-8">{children}</div> : null}
     </section>
   );
 }
