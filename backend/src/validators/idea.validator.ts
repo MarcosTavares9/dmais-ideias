@@ -117,7 +117,9 @@ export function parseIdeaFilters(rawQuery: unknown): IdeaFilters {
   return filters;
 }
 
-export function validateCancellation(body: unknown): void {
-  const result = z.strictObject({ status: z.literal("cancelled") }).safeParse(body);
-  if (!result.success) throw new HttpError(400, "Para cancelar, envie apenas o status cancelled.");
+// PATCH: "cancelled" registra a desistência e "active" restaura uma ideia retirada.
+export function parseStatusChange(body: unknown): "cancelled" | "active" {
+  const result = z.strictObject({ status: z.enum(["cancelled", "active"]) }).safeParse(body);
+  if (!result.success) throw new HttpError(400, "Envie apenas o status: cancelled ou active.");
+  return result.data.status;
 }

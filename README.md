@@ -2,7 +2,7 @@
 
 MVP web que substitui a planilha da Gestão da Qualidade no programa **D+Ideias**. O operador digita as fichas de papel já preenchidas. Cada ideia recebe um **número único e sequencial** ("Ideia 1", "Ideia 2"...).
 
-**Funcionalidades:** listagem com busca · detalhes · nova ideia · edição · cancelamento por desistência · exclusão lógica · aviso de ficha repetida.
+**Funcionalidades:** tela inicial com resumo e gráfico por semana e por mês · listagem com busca · detalhes · nova ideia · edição · cancelamento por desistência · exclusão lógica · **restaurar** ideias retiradas · aviso de ficha repetida. Funciona em computador e em celular.
 
 ## Tecnologias
 
@@ -112,12 +112,13 @@ JSON em `camelCase`, rotas na raiz.
 | `GET /ideas/:uid` | Detalhe |
 | `POST /ideas` | Cadastra. Responde `201`, ou `409` se já houver ficha do mesmo autor na mesma data |
 | `PUT /ideas/:uid` | Corrige uma ficha ativa |
-| `PATCH /ideas/:uid` | `{"status":"cancelled"}`: desistência do autor |
+| `PATCH /ideas/:uid` | `{"status":"cancelled"}`: desistência do autor. `{"status":"active"}`: restaura uma ideia cancelada ou excluída |
+| `GET /ideas/summary` | Resumo da tela inicial: totais, 12 semanas, 6 meses e ranking de RE do mês |
 | `DELETE /ideas/:uid` | Exclusão lógica (duplicata ou erro de digitação) |
 
 Corpo de `POST` e `PUT`: `authorRe`, `improvementArea`, `currentProcess`, `proposedImprovement`, `expectedBenefit`, `ideaDate` (`AAAA-MM-DD`).
 
-**Filtros de `GET /ideas`** (opcionais, combinados): `authorRe`, `ideaDate`, `dateFrom` e `dateTo`, `ideaNumber`, `status`.
+**Filtros de `GET /ideas`** (opcionais, combinados): `authorRe` (sem zeros à esquerda: `542` encontra `000542`), `ideaDate`, `dateFrom` e `dateTo`, `ideaNumber`, `status`.
 
 ```bash
 curl 'http://localhost:3000/ideas?authorRe=000542&ideaDate=2026-12-28'

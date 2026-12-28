@@ -33,3 +33,12 @@ describe("truncate", () => {
     expect(truncate("curto", 10)).toBe("curto");
   });
 });
+
+describe("formatDayMonth e formatMonthShort", () => {
+  it("formatam dia/mês e mês/ano curtos", async () => {
+    const { formatDayMonth, formatMonthShort } = await import("./format");
+    expect(formatDayMonth("2026-12-28")).toBe("28/12");
+    expect(formatMonthShort("2026-12-01")).toBe("dez/26");
+    expect(formatMonthShort("2026-01-01")).toBe("jan/26");
+  });
+});

@@ -1,33 +1,51 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import DuplicateDialog from "../components/DuplicateDialog";
 import Modal from "../components/Modal";
 import PageHeading from "../components/PageHeading";
 import StatusBadge from "../components/StatusBadge";
-import { Alert, Button, Loading } from "../components/ui";
+import { Alert, Button, ButtonLink, Card, Loading } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
-import { cancelIdea, deleteIdea, getIdea, isApiError, isIdeaUid, type Idea } from "../services/api";
+import {
+  DuplicateIdeaError,
+  cancelIdea,
+  deleteIdea,
+  getIdea,
+  isApiError,
+  isIdeaUid,
+  restoreIdea,
+  type Idea,
+} from "../services/api";
 import NotFoundPage from "./NotFoundPage";
 
-type Action = "cancel" | "delete";
+type Action = "cancel" | "delete" | "restore";
 
-const ACTIONS: Record<Action, { title: string; text: string; button: string }> = {
+const ACTIONS: Record<Action, { title: string; text: string; button: string; danger: boolean }> = {
   cancel: {
     title: "Cancelar por desistência",
-    text: "O autor desistiu da ideia. Ela sai da lista de ativas, mas continua no histórico de canceladas.",
+    text: "O autor desistiu da ideia. Ela sai da lista de ativas, mas continua no histórico de canceladas e pode ser restaurada.",
     button: "Cancelar ideia",
+    danger: true,
   },
   delete: {
     title: "Excluir ficha",
-    text: "Use para duplicidade ou erro de digitação. A ficha sai da lista de ativas e fica no histórico de excluídas.",
+    text: "Use para duplicidade ou erro de digitação. A ficha sai da lista de ativas e fica no histórico de excluídas, de onde pode ser restaurada.",
     button: "Excluir ficha",
+    danger: true,
+  },
+  restore: {
+    title: "Restaurar ideia",
+    text: "A ideia volta para a lista de ativas.",
+    button: "Restaurar",
+    danger: false,
   },
 };
 
 function Field({ label, children }: { label: string; children: string }) {
   return (
-    <div className="border-t-2 border-steel-100 pt-3">
-      <dt className="text-xs font-bold uppercase tracking-wider text-steel-600">{label}</dt>
-      <dd className="mt-1 whitespace-pre-wrap break-words">{children}</dd>
+    <div>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-steel-600">{label}</dt>
+      <dd className="mt-1 whitespace-pre-wrap break-words text-steel-900">{children}</dd>
     </div>
   );
 }
@@ -43,6 +61,7 @@ export default function IdeaDetailPage() {
   const [idea, setIdea] = useState<Idea | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [action, setAction] = useState<Action | null>(null);
+  const [duplicate, setDuplicate] = useState<DuplicateIdeaError | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -65,65 +84,92 @@ export default function IdeaDetailPage() {
     return (
       <div className="space-y-3">
         <Alert kind="error">{error}</Alert>
-        <Link to="/ideas" className="underline">Voltar para a lista</Link>
+        <Link to="/ideas" className="text-brand-600 underline">Voltar para a lista</Link>
       </div>
     );
   }
   if (!idea) return <Loading />;
 
-  async function confirm() {
-    if (!action || busy) return;
+  async function run(kind: Action, confirmUid?: string) {
+    if (busy) return;
     setBusy(true);
     setActionError(null);
     setNotice(undefined);
     try {
-      setIdea(action === "cancel" ? await cancelIdea(uid as string) : await deleteIdea(uid as string));
+      const id = uid as string;
+      const updated =
+        kind === "cancel"
+          ? await cancelIdea(id)
+          : kind === "delete"
+            ? await deleteIdea(id)
+            : await restoreIdea(id, undefined, confirmUid);
+      setIdea(updated);
       setAction(null);
+      setDuplicate(null);
+      if (kind === "restore") setNotice("Ideia restaurada.");
     } catch (e) {
-      setActionError(isApiError(e) ? e.message : "Erro inesperado.");
+      if (e instanceof DuplicateIdeaError) {
+        // Restaurar levaria a uma segunda ficha ativa do mesmo autor e data: pergunta antes.
+        setAction(null);
+        setDuplicate(e);
+      } else {
+        setActionError(isApiError(e) ? e.message : "Erro inesperado.");
+      }
     } finally {
       setBusy(false);
     }
   }
 
+  const active = idea.status === "active";
+
   return (
-    <div className="space-y-6">
-      <PageHeading title={`Ideia ${idea.ideaNumber}`} description="Dados da ficha cadastrada." />
-
-      {notice ? <Alert kind="success">{notice}</Alert> : null}
-
-      <div className="border-2 border-steel-900 bg-white p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <StatusBadge status={idea.status} />
-          {idea.status === "active" ? (
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to={`/ideas/${idea.uid}/edit`}
-                className="border-2 border-steel-900 px-4 py-2 text-sm font-bold uppercase tracking-wider hover:bg-steel-100"
-              >
-                Editar
-              </Link>
+    <PageHeading
+      title={`Ficha nº ${idea.ideaNumber}`}
+      description="Dados da ficha cadastrada."
+      actions={
+        <div className="flex flex-wrap gap-2">
+          {active ? (
+            <>
+              <ButtonLink to={`/ideas/${idea.uid}/edit`}>Editar</ButtonLink>
               <Button onClick={() => setAction("cancel")}>Cancelar ideia</Button>
               <Button variant="danger" onClick={() => setAction("delete")}>Excluir</Button>
-            </div>
-          ) : null}
+            </>
+          ) : (
+            <Button variant="primary" onClick={() => setAction("restore")}>Restaurar ideia</Button>
+          )}
         </div>
+      }
+    >
+      <div className="space-y-4">
+        {notice ? <Alert kind="success">{notice}</Alert> : null}
+        {!active ? (
+          <Alert kind="info">
+            Esta ideia está {idea.status === "cancelled" ? "cancelada" : "excluída"}. Para editá-la, restaure-a primeiro.
+          </Alert>
+        ) : null}
 
-        <dl className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="RE do autor">{idea.authorRe}</Field>
-            <Field label="Data da ficha">{formatDate(idea.ideaDate)}</Field>
-            <Field label="Digitada em">{formatDateTime(idea.createdAt)}</Field>
+        <Card>
+          <div className="mb-5 flex items-center gap-3">
+            <StatusBadge status={idea.status} />
           </div>
-          <Field label="O que pode ser melhorado">{idea.improvementArea}</Field>
-          <Field label="Como é feito hoje">{idea.currentProcess}</Field>
-          <Field label="Como pode ser melhorado">{idea.proposedImprovement}</Field>
-          <Field label="Qual é o benefício">{idea.expectedBenefit}</Field>
-          {idea.updatedAt ? <Field label="Última alteração">{formatDateTime(idea.updatedAt)}</Field> : null}
-        </dl>
-      </div>
+          <dl className="space-y-5">
+            <div className="grid gap-5 sm:grid-cols-3">
+              <Field label="RE do autor">{idea.authorRe}</Field>
+              <Field label="Data da ficha">{formatDate(idea.ideaDate)}</Field>
+              <Field label="Digitada em">{formatDateTime(idea.createdAt)}</Field>
+            </div>
+            <div className="space-y-5 border-t border-steel-100 pt-5">
+              <Field label="O que pode ser melhorado">{idea.improvementArea}</Field>
+              <Field label="Como é feito hoje">{idea.currentProcess}</Field>
+              <Field label="Como pode ser melhorado">{idea.proposedImprovement}</Field>
+              <Field label="Qual é o benefício">{idea.expectedBenefit}</Field>
+              {idea.updatedAt ? <Field label="Última alteração">{formatDateTime(idea.updatedAt)}</Field> : null}
+            </div>
+          </dl>
+        </Card>
 
-      <Link to="/ideas" className="inline-block underline">← Voltar para a lista</Link>
+        <Link to="/ideas" className="inline-block text-brand-600 hover:underline">← Voltar para a lista</Link>
+      </div>
 
       {action ? (
         <Modal
@@ -132,18 +178,33 @@ export default function IdeaDetailPage() {
           footer={
             <>
               <Button onClick={() => setAction(null)} disabled={busy}>Voltar</Button>
-              <Button variant="danger" onClick={() => void confirm()} disabled={busy}>
+              <Button
+                variant={ACTIONS[action].danger ? "danger" : "primary"}
+                onClick={() => void run(action)}
+                disabled={busy}
+              >
                 {busy ? "Aguarde…" : ACTIONS[action].button}
               </Button>
             </>
           }
         >
           <p>
-            Ideia {idea.ideaNumber}. {ACTIONS[action].text}
+            Ficha nº {idea.ideaNumber}. {ACTIONS[action].text}
           </p>
           {actionError ? <div className="mt-3"><Alert kind="error">{actionError}</Alert></div> : null}
         </Modal>
       ) : null}
-    </div>
+
+      {duplicate ? (
+        <DuplicateDialog
+          message={duplicate.message}
+          existing={duplicate.existingIdeas}
+          busy={busy}
+          confirmLabel="Restaurar mesmo assim"
+          onCancel={() => setDuplicate(null)}
+          onConfirm={() => void run("restore", duplicate.existingUid)}
+        />
+      ) : null}
+    </PageHeading>
   );
 }

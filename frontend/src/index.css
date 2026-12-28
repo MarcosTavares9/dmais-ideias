@@ -1,20 +1,31 @@
 @import "tailwindcss";
 
+/* Paleta inspirada nas cores institucionais da Caio: azul marinho profundo,
+   azul da marca e um azul-céu de destaque, sobre cinzas frios. */
 @theme {
   --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --font-display: "Arial Narrow", "Segoe UI", system-ui, sans-serif;
 
-  --color-steel-50: #f4f5f6;
-  --color-steel-100: #e6e8ea;
-  --color-steel-200: #ced2d6;
-  --color-steel-400: #8b929a;
-  --color-steel-600: #4a5058;
-  --color-steel-800: #2a2f35;
-  --color-steel-900: #1f2328;
+  --color-navy-950: #071a38;
+  --color-navy-900: #0a2250;
+  --color-navy-800: #0e2f6b;
+  --color-navy-700: #143d86;
 
-  --color-safety-300: #ffd25a;
-  --color-safety-500: #ffb400;
-  --color-safety-600: #e09f00;
+  --color-brand-700: #174a96;
+  --color-brand-600: #1d5cb5;
+  --color-brand-500: #2a74d6;
+  --color-brand-100: #e3eefc;
+  --color-brand-50: #f1f7fe;
+
+  --color-sky-400: #4db3f2;
+  --color-sky-300: #8ccaf6;
+
+  --color-steel-50: #f3f6fa;
+  --color-steel-100: #e4e9f0;
+  --color-steel-200: #cdd5e0;
+  --color-steel-400: #8794a8;
+  --color-steel-600: #475569;
+  --color-steel-800: #1e293b;
+  --color-steel-900: #0f172a;
 }
 
 @layer base {
@@ -27,17 +38,7 @@
   }
 
   :focus-visible {
-    outline: 3px solid var(--color-safety-500);
+    outline: 3px solid var(--color-sky-400);
     outline-offset: 2px;
   }
-}
-
-@utility hazard-stripe {
-  background-image: repeating-linear-gradient(
-    -45deg,
-    var(--color-safety-500) 0,
-    var(--color-safety-500) 12px,
-    var(--color-steel-900) 12px,
-    var(--color-steel-900) 24px
-  );
 }

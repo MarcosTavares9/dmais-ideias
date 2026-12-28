@@ -250,6 +250,58 @@ export async function cancelIdea(uid: string, signal?: AbortSignal): Promise<Ide
   return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "cancelled" }, signal });
 }
 
+// Volta uma ideia cancelada ou excluída para ativa. Pode lançar DuplicateIdeaError.
+export async function restoreIdea(
+  uid: string,
+  signal?: AbortSignal,
+  confirmExistingUid?: string,
+): Promise<Idea> {
+  return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "active" }, signal, confirmExistingUid });
+}
+
+export interface PeriodCount {
+  start: string; // primeiro dia do período (AAAA-MM-DD)
+  total: number;
+}
+
+// Resumo da home: só ideias ativas, agrupadas pela data da ficha.
+export interface IdeaSummary {
+  weekStart: string; // segunda-feira da semana atual
+  monthStart: string; // primeiro dia do mês atual
+  totalActive: number;
+  thisWeek: number;
+  thisMonth: number;
+  weeks: PeriodCount[]; // da mais antiga para a atual
+  months: PeriodCount[];
+  topAuthors: { authorRe: string; total: number }[]; // ranking do mês atual
+}
+
+function isPeriodList(value: unknown): value is PeriodCount[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => isRecord(item) && typeof item.start === "string" && Number.isInteger(item.total))
+  );
+}
+
+export async function getSummary(signal?: AbortSignal): Promise<IdeaSummary> {
+  const { data, status } = await request("/ideas/summary", { signal });
+  if (
+    !isRecord(data) ||
+    typeof data.weekStart !== "string" ||
+    typeof data.monthStart !== "string" ||
+    !Number.isInteger(data.totalActive) ||
+    !Number.isInteger(data.thisWeek) ||
+    !Number.isInteger(data.thisMonth) ||
+    !isPeriodList(data.weeks) ||
+    !isPeriodList(data.months) ||
+    !Array.isArray(data.topAuthors) ||
+    !data.topAuthors.every((a) => isRecord(a) && typeof a.authorRe === "string" && Number.isInteger(a.total))
+  ) {
+    throw invalidResponse(status);
+  }
+  return data as unknown as IdeaSummary;
+}
+
 export async function deleteIdea(uid: string, signal?: AbortSignal): Promise<Idea> {
   return requestIdea(ideaPath(uid), { method: "DELETE", signal });
 }

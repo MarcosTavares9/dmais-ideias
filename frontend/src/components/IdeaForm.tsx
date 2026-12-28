@@ -104,15 +104,16 @@ export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, 
   }
 
   const inputClass = (name: FieldName) =>
-    `mt-1 w-full border-2 bg-white px-3 py-2 ${errors[name] ? "border-red-700" : "border-steel-400"}`;
+    `mt-1 w-full rounded-md border bg-white px-3 py-2 ${errors[name] ? "border-red-500" : "border-steel-200"}`;
+  const labelClass = "block text-sm font-semibold text-navy-900";
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5 border-2 border-steel-900 bg-white p-5">
+    <form onSubmit={handleSubmit} noValidate className="space-y-5 rounded-xl border border-steel-100 bg-white p-4 shadow-sm sm:p-6">
       {formError ? <Alert kind="error">{formError}</Alert> : null}
 
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
-          <label htmlFor="authorRe" className="block text-sm font-bold uppercase tracking-wider">
+          <label htmlFor="authorRe" className={labelClass}>
             RE do autor
           </label>
           <input
@@ -125,12 +126,12 @@ export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, 
             aria-describedby="authorRe-msg"
             className={inputClass("authorRe")}
           />
-          <p id="authorRe-msg" className={`mt-1 text-xs ${errors.authorRe ? "font-bold text-red-700" : "text-steel-600"}`}>
+          <p id="authorRe-msg" className={`mt-1 text-xs ${errors.authorRe ? "font-semibold text-red-600" : "text-steel-600"}`}>
             {errors.authorRe ?? "Somente números. Zeros à esquerda são mantidos."}
           </p>
         </div>
         <div>
-          <label htmlFor="ideaDate" className="block text-sm font-bold uppercase tracking-wider">
+          <label htmlFor="ideaDate" className={labelClass}>
             Data da ficha
           </label>
           <input
@@ -142,10 +143,10 @@ export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, 
             aria-describedby="ideaDate-msg"
             className={inputClass("ideaDate")}
           />
-          <p id="ideaDate-msg" className={`mt-1 text-xs ${errors.ideaDate ? "font-bold text-red-700" : "text-steel-600"}`}>
+          <p id="ideaDate-msg" className={`mt-1 text-xs ${errors.ideaDate ? "font-semibold text-red-600" : "text-steel-600"}`}>
             {errors.ideaDate ?? "A data escrita na ficha de papel."}{" "}
             {values.ideaDate === "" ? (
-              <button type="button" className="underline" onClick={() => change("ideaDate", todayIso())}>
+              <button type="button" className="text-brand-600 underline" onClick={() => change("ideaDate", todayIso())}>
                 Usar hoje
               </button>
             ) : null}
@@ -155,7 +156,7 @@ export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, 
 
       {TEXT_FIELDS.map(({ name, label, hint }) => (
         <div key={name}>
-          <label htmlFor={name} className="block text-sm font-bold uppercase tracking-wider">
+          <label htmlFor={name} className={labelClass}>
             {label}
           </label>
           <textarea
@@ -167,13 +168,13 @@ export default function IdeaForm({ initial = EMPTY_IDEA, submitLabel, onSubmit, 
             aria-describedby={`${name}-msg`}
             className={inputClass(name)}
           />
-          <p id={`${name}-msg`} className={`mt-1 text-xs ${errors[name] ? "font-bold text-red-700" : "text-steel-600"}`}>
+          <p id={`${name}-msg`} className={`mt-1 text-xs ${errors[name] ? "font-semibold text-red-600" : "text-steel-600"}`}>
             {errors[name] ?? `${hint} (${values[name].length}/${MAX_TEXT})`}
           </p>
         </div>
       ))}
 
-      <div className="flex flex-wrap justify-end gap-2 border-t-2 border-steel-100 pt-4">
+      <div className="flex flex-col-reverse gap-2 border-t border-steel-100 pt-4 sm:flex-row sm:justify-end">
         <Button onClick={onCancel} disabled={busy}>
           Cancelar
         </Button>

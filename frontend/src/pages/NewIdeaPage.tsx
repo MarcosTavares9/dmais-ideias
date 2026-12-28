@@ -11,7 +11,7 @@ export default function NewIdeaPage() {
       <IdeaForm
         submitLabel="Cadastrar ideia"
         onSubmit={(input, confirmUid) => createIdea(input, undefined, confirmUid)}
-        onSaved={(idea) => navigate(`/ideas/${idea.uid}`, { state: { notice: `Ideia ${idea.ideaNumber} cadastrada.` } })}
+        onSaved={(idea) => navigate(`/ideas/${idea.uid}`, { state: { notice: `Ficha nº ${idea.ideaNumber} cadastrada.` } })}
         onCancel={() => navigate("/ideas")}
       />
     </PageHeading>

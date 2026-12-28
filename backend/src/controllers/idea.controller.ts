@@ -1,7 +1,15 @@
 import type { Request, Response } from "express";
 import type { Idea } from "../models/idea.model.js";
-import { createIdea, getIdea, listIdeas, updateIdea, withdrawIdea } from "../services/idea.service.js";
-import { parseIdeaFilters, parseIdeaInput, parseIdeaUid, validateCancellation } from "../validators/idea.validator.js";
+import {
+  createIdea,
+  getIdea,
+  ideaSummary,
+  listIdeas,
+  reactivateIdea,
+  updateIdea,
+  withdrawIdea,
+} from "../services/idea.service.js";
+import { parseIdeaFilters, parseIdeaInput, parseIdeaUid, parseStatusChange } from "../validators/idea.validator.js";
 
 // UID da ficha existente que o operador já viu e decidiu manter (cabeçalho opcional).
 function readConfirmation(req: Request): string | undefined {
@@ -53,10 +61,22 @@ export async function putIdea(req: Request, res: Response): Promise<void> {
   res.json(result.idea);
 }
 
-export async function cancelIdea(req: Request, res: Response): Promise<void> {
+export async function changeIdeaStatus(req: Request, res: Response): Promise<void> {
   const uid = parseIdeaUid(req.params.uid);
-  validateCancellation(req.body);
-  res.json(await withdrawIdea(uid, "cancelled"));
+  if (parseStatusChange(req.body) === "cancelled") {
+    res.json(await withdrawIdea(uid, "cancelled"));
+    return;
+  }
+  const result = await reactivateIdea(uid, readConfirmation(req));
+  if ("existing" in result) {
+    respondDuplicate(res, result.existing);
+    return;
+  }
+  res.json(result.idea);
+}
+
+export async function getIdeaSummary(_req: Request, res: Response): Promise<void> {
+  res.json(await ideaSummary());
 }
 
 export async function deleteIdea(req: Request, res: Response): Promise<void> {

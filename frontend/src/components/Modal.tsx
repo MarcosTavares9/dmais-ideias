@@ -25,16 +25,15 @@ export default function Modal({ title, onClose, children, footer }: ModalProps) 
         onClose();
       }}
       aria-labelledby="modal-title"
-      className="m-auto w-[min(42rem,92vw)] border-4 border-steel-900 bg-white p-0 backdrop:bg-steel-900/60"
+      className="m-auto w-[min(42rem,94vw)] overflow-hidden rounded-xl border border-steel-200 bg-white p-0 shadow-2xl backdrop:bg-navy-950/60"
     >
-      <div className="hazard-stripe h-2" aria-hidden="true" />
-      <div className="max-h-[75vh] overflow-y-auto p-5">
-        <h2 id="modal-title" className="font-display text-2xl font-black uppercase text-steel-900">
+      <div className="max-h-[75vh] overflow-y-auto p-5 sm:p-6">
+        <h2 id="modal-title" className="text-xl font-extrabold text-navy-900">
           {title}
         </h2>
         <div className="mt-3 text-sm text-steel-800">{children}</div>
       </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t-2 border-steel-200 bg-steel-50 p-4">{footer}</div>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-steel-100 bg-steel-50 p-4">{footer}</div>
     </dialog>
   );
 }

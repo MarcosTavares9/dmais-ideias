@@ -1,6 +1,7 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import EditIdeaPage from "./pages/EditIdeaPage";
+import HomePage from "./pages/HomePage";
 import IdeaDetailPage from "./pages/IdeaDetailPage";
 import IdeaListPage from "./pages/IdeaListPage";
 import NewIdeaPage from "./pages/NewIdeaPage";
@@ -10,7 +11,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="/ideas" replace />} />
+        <Route index element={<HomePage />} />
         <Route path="ideas" element={<IdeaListPage />} />
         <Route path="ideas/new" element={<NewIdeaPage />} />
         <Route path="ideas/:uid" element={<IdeaDetailPage />} />

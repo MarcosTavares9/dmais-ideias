@@ -25,3 +25,18 @@ export function truncate(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
   return clean.length > max ? `${clean.slice(0, max - 1)}…` : clean;
 }
+
+const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+// "2026-12-28" -> "28/12"
+export function formatDayMonth(isoDate: string): string {
+  const [, month, day] = isoDate.split("-");
+  return month && day ? `${day}/${month}` : isoDate;
+}
+
+// "2026-12-01" -> "dez/26"
+export function formatMonthShort(isoDate: string): string {
+  const [year, month] = isoDate.split("-");
+  const name = MONTHS[Number(month) - 1];
+  return year && name ? `${name}/${year.slice(2)}` : isoDate;
+}

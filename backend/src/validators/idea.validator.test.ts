@@ -4,7 +4,7 @@ import {
   parseIdeaFilters,
   parseIdeaInput,
   parseIdeaUid,
-  validateCancellation,
+  parseStatusChange,
 } from "./idea.validator.js";
 
 const valid = {
@@ -144,21 +144,22 @@ describe("parseIdeaFilters", () => {
     expect(failure(() => parseIdeaFilters(query)).status).toBe(400);
   });
 
-  it("mantém zeros à esquerda do RE: 000542 é diferente de 542", () => {
+  it("preserva o RE digitado (a busca ignora zeros à esquerda no banco)", () => {
     expect(parseIdeaFilters({ authorRe: "000542" }).authorRe).toBe("000542");
     expect(parseIdeaFilters({ authorRe: "542" }).authorRe).toBe("542");
   });
 });
 
-describe("validateCancellation", () => {
-  it("aceita apenas { status: 'cancelled' }", () => {
-    expect(() => validateCancellation({ status: "cancelled" })).not.toThrow();
+describe("parseStatusChange", () => {
+  it("aceita cancelled e active", () => {
+    expect(parseStatusChange({ status: "cancelled" })).toBe("cancelled");
+    expect(parseStatusChange({ status: "active" })).toBe("active");
   });
 
-  it.each([{}, { status: "deleted" }, { status: "active" }, { status: "cancelled", x: 1 }, null, "cancelled"])(
+  it.each([{}, { status: "deleted" }, { status: "xyz" }, { status: "cancelled", x: 1 }, null, "cancelled"])(
     "recusa %j",
     (body) => {
-      expect(() => validateCancellation(body)).toThrow(HttpError);
+      expect(() => parseStatusChange(body)).toThrow(HttpError);
     },
   );
 });

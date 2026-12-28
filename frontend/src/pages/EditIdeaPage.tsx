@@ -34,7 +34,7 @@ export default function EditIdeaPage() {
   const { authorRe, improvementArea, currentProcess, proposedImprovement, expectedBenefit, ideaDate } = idea;
 
   return (
-    <PageHeading title={`Editar ideia ${idea.ideaNumber}`} description="Corrija os dados digitados.">
+    <PageHeading title={`Editar ficha nº ${idea.ideaNumber}`} description="Corrija os dados digitados.">
       <IdeaForm
         initial={{ authorRe, improvementArea, currentProcess, proposedImprovement, expectedBenefit, ideaDate }}
         submitLabel="Salvar alterações"
