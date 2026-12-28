@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { pool } from "../database/pool.js";
-import { toIdea, type CreateIdeaInput, type Idea, type IdeaRow, type IdeaStatus } from "../models/idea.model.js";
+import { toIdea, type CreateIdeaInput, type Idea, type IdeaFilters, type IdeaRow, type IdeaStatus } from "../models/idea.model.js";
 
 const COLUMNS = `uid, idea_number, status, updated_at, author_re, improvement_area,
   current_process, proposed_improvement, expected_benefit, idea_date, created_at`;
@@ -12,28 +12,30 @@ function ideaValues(input: CreateIdeaInput): string[] {
   ];
 }
 
-type CreationResult = { idea: Idea } | { existingUid: string };
+// "existing" traz TODAS as fichas ativas do mesmo autor e data (a mais recente primeiro).
+type CreationResult = { idea: Idea } | { existing: Idea[] };
 
 // Serializa operações do mesmo RE e data, inclusive se ainda não existir ficha.
 async function lockAuthorDate(client: PoolClient, authorRe: string, ideaDate: string): Promise<void> {
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${authorRe}:${ideaDate}`]);
 }
 
-// Ficha ativa mais recente do mesmo autor e data (ignorando a própria, na edição).
-async function findLatestActiveUid(
+// Fichas ativas do mesmo autor e data, da mais recente para a mais antiga
+// (ignorando a própria ficha, na edição).
+async function findActiveDuplicates(
   client: PoolClient,
   authorRe: string,
   ideaDate: string,
   excludeUid?: string,
-): Promise<string | undefined> {
-  const { rows } = await client.query<{ uid: string }>(
-    `SELECT uid FROM ideas
+): Promise<Idea[]> {
+  const { rows } = await client.query<IdeaRow>(
+    `SELECT ${COLUMNS} FROM ideas
      WHERE author_re = $1 AND idea_date = $2 AND status = 'active'
        AND ($3::uuid IS NULL OR uid <> $3::uuid)
-     ORDER BY idea_number DESC LIMIT 1`,
+     ORDER BY idea_number DESC`,
     [authorRe, ideaDate, excludeUid ?? null],
   );
-  return rows[0]?.uid;
+  return rows.map(toIdea);
 }
 
 export async function insertIdea(input: CreateIdeaInput, confirmExistingUid?: string): Promise<CreationResult> {
@@ -41,11 +43,12 @@ export async function insertIdea(input: CreateIdeaInput, confirmExistingUid?: st
   try {
     await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
     await lockAuthorDate(client, input.authorRe, input.ideaDate);
-    const latest = await findLatestActiveUid(client, input.authorRe, input.ideaDate);
+    const existing = await findActiveDuplicates(client, input.authorRe, input.ideaDate);
+    const latest = existing[0];
     // Cada confirmação vale apenas enquanto essa for a ficha ativa mais recente.
-    if (latest && latest !== confirmExistingUid) {
+    if (latest && latest.uid !== confirmExistingUid) {
       await client.query("COMMIT");
-      return { existingUid: latest };
+      return { existing };
     }
 
     const { rows } = await client.query<IdeaRow>(
@@ -66,9 +69,23 @@ export async function insertIdea(input: CreateIdeaInput, confirmExistingUid?: st
   }
 }
 
-export async function findAllIdeas(status: IdeaStatus): Promise<Idea[]> {
+export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
+  // Só as condições (texto fixo) são montadas aqui; os valores sempre vão por parâmetro.
+  const conditions = ["status = $1"];
+  const params: unknown[] = [filters.status];
+  const add = (condition: string, value: unknown): void => {
+    params.push(value);
+    conditions.push(condition.replace("?", `$${params.length}`));
+  };
+  if (filters.authorRe !== undefined) add("author_re = ?", filters.authorRe);
+  if (filters.ideaDate !== undefined) add("idea_date = ?", filters.ideaDate);
+  if (filters.dateFrom !== undefined) add("idea_date >= ?", filters.dateFrom);
+  if (filters.dateTo !== undefined) add("idea_date <= ?", filters.dateTo);
+  if (filters.ideaNumber !== undefined) add("idea_number = ?", filters.ideaNumber);
+
   const { rows } = await pool.query<IdeaRow>(
-    `SELECT ${COLUMNS} FROM ideas WHERE status = $1 ORDER BY idea_number DESC`, [status],
+    `SELECT ${COLUMNS} FROM ideas WHERE ${conditions.join(" AND ")} ORDER BY idea_number DESC`,
+    params,
   );
   return rows.map(toIdea);
 }
@@ -80,7 +97,7 @@ export async function findIdeaByUid(uid: string): Promise<Idea | null> {
 
 export type ReplaceResult =
   | { outcome: "updated"; idea: Idea }
-  | { outcome: "duplicate"; existingUid: string }
+  | { outcome: "duplicate"; existing: Idea[] }
   | { outcome: "missing" }
   | { outcome: "inactive" };
 
@@ -112,10 +129,11 @@ export async function replaceIdea(
     }
 
     if (row.author_re !== input.authorRe || row.idea_date !== input.ideaDate) {
-      const latest = await findLatestActiveUid(client, input.authorRe, input.ideaDate, uid);
-      if (latest && latest !== confirmExistingUid) {
+      const existing = await findActiveDuplicates(client, input.authorRe, input.ideaDate, uid);
+      const latest = existing[0];
+      if (latest && latest.uid !== confirmExistingUid) {
         await client.query("ROLLBACK");
-        return { outcome: "duplicate", existingUid: latest };
+        return { outcome: "duplicate", existing };
       }
     }
 

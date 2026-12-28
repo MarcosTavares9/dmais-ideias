@@ -11,6 +11,17 @@ export interface CreateIdeaInput {
 export const IDEA_STATUSES = ["active", "cancelled", "deleted"] as const;
 export type IdeaStatus = typeof IDEA_STATUSES[number];
 
+// Filtros da listagem (todos opcionais, exceto o status, que assume "active").
+// Os filtros se combinam com E.
+export interface IdeaFilters {
+  status: IdeaStatus;
+  authorRe?: string;
+  ideaDate?: string; // data exata da ficha
+  dateFrom?: string; // início do período (inclusive)
+  dateTo?: string; // fim do período (inclusive)
+  ideaNumber?: number;
+}
+
 export interface Idea extends CreateIdeaInput {
   uid: string;
   ideaNumber: number;

@@ -71,8 +71,10 @@ export class ApiError extends Error {
 }
 
 // A tela deve pedir confirmação antes de reenviar o cadastro com existingUid.
+// existingIdeas traz todas as fichas ativas do mesmo autor e data (a mais recente
+// primeiro), para a pessoa conferir antes de decidir.
 export class DuplicateIdeaError extends ApiError {
-  constructor(message: string, readonly existingUid: string) {
+  constructor(message: string, readonly existingUid: string, readonly existingIdeas: Idea[] = []) {
     super("http", message, 409);
     this.name = "DuplicateIdeaError";
   }
@@ -156,7 +158,9 @@ async function request(path: string, options: RequestOptions = {}): Promise<RawR
 
   if (response.status === 409 && isRecord(data) && data.code === "IDEA_ALREADY_REGISTERED"
       && isIdeaUid(data.existingUid)) {
-    throw new DuplicateIdeaError(message, data.existingUid);
+    const existingIdeas =
+      Array.isArray(data.existingIdeas) && data.existingIdeas.every(isIdea) ? data.existingIdeas : [];
+    throw new DuplicateIdeaError(message, data.existingUid, existingIdeas);
   }
   throw new ApiError("http", message, response.status, fieldErrors);
 }
@@ -185,6 +189,27 @@ function invalidResponse(status?: number): ApiError {
 export async function listIdeas(signal?: AbortSignal, filter: IdeaStatus = "active"): Promise<Idea[]> {
   const path = filter === "active" ? "/ideas" : `/ideas?status=${filter}`;
   const { data, status } = await request(path, { signal });
+  if (!Array.isArray(data) || !data.every(isIdea)) throw invalidResponse(status);
+  return data;
+}
+
+// Filtros da busca. Campos vazios são ignorados; os filtros se combinam (E).
+export interface IdeaSearch {
+  status?: IdeaStatus;
+  authorRe?: string;
+  ideaDate?: string; // data exata da ficha (AAAA-MM-DD)
+  dateFrom?: string; // início do período
+  dateTo?: string; // fim do período
+  ideaNumber?: string; // número da ideia ("Ideia N")
+}
+
+export async function searchIdeas(search: IdeaSearch = {}, signal?: AbortSignal): Promise<Idea[]> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(search)) {
+    if (typeof value === "string" && value.trim() !== "") params.set(key, value.trim());
+  }
+  const query = params.toString();
+  const { data, status } = await request(query ? `/ideas?${query}` : "/ideas", { signal });
   if (!Array.isArray(data) || !data.every(isIdea)) throw invalidResponse(status);
   return data;
 }

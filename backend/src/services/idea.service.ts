@@ -1,13 +1,13 @@
 import { HttpError } from "../errors/http-error.js";
-import type { CreateIdeaInput, Idea, IdeaStatus } from "../models/idea.model.js";
+import type { CreateIdeaInput, Idea, IdeaFilters } from "../models/idea.model.js";
 import { findAllIdeas, findIdeaByUid, insertIdea, replaceIdea, retireIdea } from "../repositories/idea.repository.js";
 
 export function createIdea(input: CreateIdeaInput, confirmExistingUid?: string) {
   return insertIdea(input, confirmExistingUid);
 }
 
-export function listIdeas(status: IdeaStatus): Promise<Idea[]> {
-  return findAllIdeas(status);
+export function listIdeas(filters: IdeaFilters): Promise<Idea[]> {
+  return findAllIdeas(filters);
 }
 
 export async function getIdea(uid: string): Promise<Idea> {
@@ -20,13 +20,13 @@ export async function updateIdea(
   uid: string,
   input: CreateIdeaInput,
   confirmExistingUid?: string,
-): Promise<{ idea: Idea } | { existingUid: string }> {
+): Promise<{ idea: Idea } | { existing: Idea[] }> {
   const result = await replaceIdea(uid, input, confirmExistingUid);
   switch (result.outcome) {
     case "updated":
       return { idea: result.idea };
     case "duplicate":
-      return { existingUid: result.existingUid };
+      return { existing: result.existing };
     case "missing":
       throw new HttpError(404, "Ideia não encontrada.");
     case "inactive":

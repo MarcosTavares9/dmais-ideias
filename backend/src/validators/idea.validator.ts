@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { HttpError, type FieldError } from "../errors/http-error.js";
-import { IDEA_STATUSES, type IdeaStatus, type CreateIdeaInput } from "../models/idea.model.js";
+import { IDEA_STATUSES, type CreateIdeaInput, type IdeaFilters } from "../models/idea.model.js";
 
 const MAX_TEXT_LENGTH = 5000;
 const MAX_RE_LENGTH = 64;
@@ -53,17 +53,20 @@ const ideaInputSchema = z.strictObject(
   },
 );
 
+function invalidData(error: z.ZodError): HttpError {
+  const fieldErrors: FieldError[] = error.issues.map((issue) => ({
+    field: typeof issue.path[0] === "string" ? issue.path[0] : "body",
+    message: issue.message,
+  }));
+  return new HttpError(400, "Dados inválidos. Corrija os campos indicados.", fieldErrors);
+}
+
 export function parseIdeaInput(body: unknown): CreateIdeaInput {
   const result = ideaInputSchema.safeParse(body);
   if (result.success) {
     return result.data;
   }
-
-  const fieldErrors: FieldError[] = result.error.issues.map((issue) => ({
-    field: typeof issue.path[0] === "string" ? issue.path[0] : "body",
-    message: issue.message,
-  }));
-  throw new HttpError(400, "Dados inválidos. Corrija os campos indicados.", fieldErrors);
+  throw invalidData(result.error);
 }
 
 export function parseIdeaUid(raw: unknown): string {
@@ -72,10 +75,46 @@ export function parseIdeaUid(raw: unknown): string {
   return result.data.toLowerCase();
 }
 
-export function parseStatus(raw: unknown): IdeaStatus {
-  const result = z.enum(IDEA_STATUSES).default("active").safeParse(raw);
-  if (!result.success) throw new HttpError(400, "Status inválido. Use active, cancelled ou deleted.");
-  return result.data;
+const listFiltersSchema = z.strictObject(
+  {
+    status: z.enum(IDEA_STATUSES, { error: "Status inválido. Use active, cancelled ou deleted." }).default("active"),
+    authorRe: authorReField.optional(),
+    ideaDate: ideaDateField.optional(),
+    dateFrom: ideaDateField.optional(),
+    dateTo: ideaDateField.optional(),
+    ideaNumber: z
+      .string({ error: "Número da ideia: informe apenas dígitos." })
+      .trim()
+      .regex(/^[0-9]{1,9}$/, "Número da ideia: informe de 1 a 9 dígitos.")
+      .transform(Number)
+      .refine((value) => value >= 1, "Número da ideia: deve ser maior que zero.")
+      .optional(),
+  },
+  {
+    error: (issue) =>
+      issue.code === "unrecognized_keys"
+        ? "Filtro desconhecido. Use status, authorRe, ideaDate, dateFrom, dateTo ou ideaNumber."
+        : "Filtros inválidos.",
+  },
+);
+
+// Lê os filtros da query string. Parâmetros vazios (?authorRe=) são ignorados,
+// para o front poder enviar o formulário de busca sem limpar campo por campo.
+export function parseIdeaFilters(rawQuery: unknown): IdeaFilters {
+  const entries =
+    typeof rawQuery === "object" && rawQuery !== null
+      ? Object.entries(rawQuery).filter(([, value]) => value !== "")
+      : [];
+  const result = listFiltersSchema.safeParse(Object.fromEntries(entries));
+  if (!result.success) throw invalidData(result.error);
+
+  const filters = result.data;
+  if (filters.dateFrom !== undefined && filters.dateTo !== undefined && filters.dateFrom > filters.dateTo) {
+    throw new HttpError(400, "Dados inválidos. Corrija os campos indicados.", [
+      { field: "dateFrom", message: "A data inicial não pode ser maior que a data final." },
+    ]);
+  }
+  return filters;
 }
 
 export function validateCancellation(body: unknown): void {
