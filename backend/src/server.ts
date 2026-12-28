@@ -4,7 +4,7 @@ import { pool } from "./database/pool.js";
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-const server = createApp().listen(env.PORT, (error) => {
+const server = createApp().listen(env.PORT, env.HOST, (error) => {
   if (error) {
     const addressInUse = "code" in error && error.code === "EADDRINUSE";
     console.error(addressInUse
@@ -13,7 +13,7 @@ const server = createApp().listen(env.PORT, (error) => {
     process.exit(1);
   }
 
-  console.log(`API em execução na porta ${env.PORT}.`);
+  console.log(`API em execução em ${env.HOST}:${env.PORT}.`);
 });
 
 // Timeouts do servidor HTTP

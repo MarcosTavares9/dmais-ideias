@@ -13,6 +13,8 @@ const timeoutSetting = integerSetting(100, 2_147_483_647, 5000);
 
 const envSchema = z.object({
   PORT: integerSetting(1, 65535, 3000),
+  // Sem autenticação, a API escuta só na própria máquina por padrão.
+  HOST: z.string().trim().min(1).default("127.0.0.1"),
   DATABASE_URL: z.string({ error: "é obrigatória" }).refine((value) => {
     const url = URL.parse(value);
     return url !== null

@@ -57,7 +57,7 @@ npm run dev
 
 Confira: `curl http://localhost:3000/health` deve responder `{"status":"ok","database":"ok"}`.
 
-Variáveis (`backend/.env`): `DATABASE_URL` (obrigatória), `PORT` (3000), `DB_POOL_MAX`, `DB_CONNECTION_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`. Produção local: `npm run build && npm start`.
+Variáveis (`backend/.env`): `DATABASE_URL` (obrigatória), `PORT` (3000), `HOST` (`127.0.0.1`: só a própria máquina; a API não tem autenticação), `DB_POOL_MAX`, `DB_CONNECTION_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`. Produção local: `npm run build && npm start`.
 
 ### 3. Frontend (`http://localhost:5173`)
 
