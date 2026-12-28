@@ -10,7 +10,7 @@ import { PAGE_SIZE, PAGE_SIZES, pageWindow, paginate } from "../lib/pagination";
 import { getSummary, isApiError, searchIdeas, type Idea, type IdeaStatus } from "../services/api";
 import "./IdeaListPage.scss";
 
-const EMPTY_FILTERS = { authorRe: "", ideaDate: "", dateFrom: "", dateTo: "", year: "" };
+const EMPTY_FILTERS = { authorRe: "", exactRe: false, ideaDate: "", dateFrom: "", dateTo: "", year: "" };
 type Filters = typeof EMPTY_FILTERS;
 const sameFilters = (a: Filters, b: Filters) => (Object.keys(a) as (keyof Filters)[]).every((key) => a[key] === b[key]);
 
@@ -22,15 +22,33 @@ const STATUS_TABS: { value: IdeaStatus; label: string }[] = [
 
 
 export default function IdeaListPage() {
+  const [params, setParams] = useSearchParams();
+  const [status, setStatus] = useState<IdeaStatus>("active");
+  // Ao sair do ranking pelo menu ou pelo histórico, reinicia os filtros da URL.
+  return <IdeaList key={params.toString()} params={params} clearParams={() => setParams({}, { replace: true })}
+    status={status} setStatus={setStatus} />;
+}
+
+interface ListProps {
+  params: URLSearchParams;
+  clearParams: () => void;
+  status: IdeaStatus;
+  setStatus: (status: IdeaStatus) => void;
+}
+
+function IdeaList({ params, clearParams, status, setStatus }: ListProps) {
   const { openNewIdea } = useLayout();
-  const [params] = useSearchParams();
-  // O ranking da home leva para cá já com o RE preenchido (?authorRe=...).
+  const dateFrom = params.get("dateFrom") ?? "";
+  const dateTo = params.get("dateTo") ?? "";
   const initial: Filters = {
     ...EMPTY_FILTERS,
     authorRe: params.get("authorRe") ?? "",
+    exactRe: params.get("authorMatch") === "exact",
+    dateFrom,
+    dateTo,
+    year: dateFrom && dateFrom.slice(0, 4) === dateTo.slice(0, 4) ? dateFrom.slice(0, 4) : "",
   };
 
-  const [status, setStatus] = useState<IdeaStatus>("active");
   const [draft, setDraft] = useState<Filters>(initial); // o que está digitado
   const [applied, setApplied] = useState<Filters>(initial); // o que foi buscado
   const [ideas, setIdeas] = useState<Idea[] | null>(null);
@@ -39,7 +57,7 @@ export default function IdeaListPage() {
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
   const [page, setPage] = useState(1);
   // Anos vêm do banco (null = ainda carregando). Ao abrir, a lista mostra o ano mais recente;
-  // vindo do ranking (?authorRe=), mostra todos os anos.
+  // o ranking define o próprio intervalo, que pode abranger mais de um ano.
   const [years, setYears] = useState<string[] | null>(null);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
 
@@ -70,8 +88,11 @@ export default function IdeaListPage() {
     if (years === null) return; // espera saber o ano mais recente antes da primeira busca
     const controller = new AbortController();
     setError(null);
-    const { year, dateFrom, dateTo, ...rest } = applied;
-    searchIdeas({ status, ...rest, ...applyYear(year, dateFrom, dateTo) }, controller.signal)
+    const { year, dateFrom, dateTo, exactRe, ...rest } = applied;
+    searchIdeas({
+      status, ...rest, ...applyYear(year, dateFrom, dateTo),
+      ...(exactRe ? { authorMatch: "exact" } : {}),
+    }, controller.signal)
       .then(setIdeas)
       .catch((e: unknown) => {
         if (isApiError(e) && e.kind === "aborted") return;
@@ -92,6 +113,10 @@ export default function IdeaListPage() {
   }
 
   function clear() {
+    if (params.size > 0) {
+      clearParams();
+      return;
+    }
     const cleared = { ...EMPTY_FILTERS, year: years?.[0] ?? "" };
     setDraft(cleared);
     setApplied(cleared);
@@ -109,7 +134,7 @@ export default function IdeaListPage() {
   }
   const sorted = ideas ? sortIdeas(ideas, sort) : [];
   const current = paginate(sorted, page, pageSize);
-  const filtering = Object.values(applied).some((v) => v.trim() !== "");
+  const filtering = Object.values(applied).some(Boolean);
 
   return (
     <PageHeading
@@ -122,13 +147,13 @@ export default function IdeaListPage() {
           <form onSubmit={submit} aria-label="Buscar ideias">
             <div className="idea-list__filters-grid">
               <div>
-                <label htmlFor="f-re" className="field-label">RE do autor</label>
+                <label htmlFor="f-re" className="field-label">RE do autor{draft.exactRe ? " (exato)" : ""}</label>
                 <input
                   id="f-re"
                   inputMode="numeric"
                   placeholder="ex.: 43"
                   value={draft.authorRe}
-                  onChange={(e) => setDraft((current) => ({ ...current, authorRe: onlyDigits(e.target.value) }))}
+                  onChange={(e) => setDraft((current) => ({ ...current, authorRe: onlyDigits(e.target.value), exactRe: false }))}
                   className="field-input"
                 />
               </div>

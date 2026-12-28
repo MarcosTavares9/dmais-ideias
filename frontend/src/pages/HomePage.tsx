@@ -4,7 +4,7 @@ import BarChart from "../components/BarChart";
 import PageHeading from "../components/PageHeading";
 import { useLayout } from "../components/Layout";
 import { Alert, Button, Card, Loading } from "../components/ui";
-import { formatDate, formatDayMonth, formatMonthShort, truncate } from "../lib/format";
+import { formatDate, formatDayMonth, formatMonthShort, todayIso, truncate } from "../lib/format";
 import { addDays, daysOfWeek, monthRange, monthsOfYear, rankAuthors, weeksOfMonth, yearsOf, type Bucket } from "../lib/periods";
 import { getSummary, isApiError, searchIdeas, type Idea, type IdeaSummary } from "../services/api";
 import "./HomePage.scss";
@@ -39,26 +39,40 @@ export default function HomePage() {
   const current = trail[trail.length - 1];
   // Onde buscar as ideias: no período detalhado ou, na visão por ano, em todas as datas.
   const scoped = current !== undefined || period === "years";
-  const scopeKey = current ? `${current.kind}:${current.start}` : period === "years" ? "all" : "";
+  // O ranking e o link para as fichas usam os mesmos limites inclusivos.
+  const today = todayIso();
+  const dateFrom = current?.start ?? (scoped ? undefined : summary?.monthStart);
+  let dateTo = today;
+  if (current) {
+    const end = current.kind === "week" ? addDays(current.start, 6)
+      : current.kind === "month" ? monthRange(current.start).to
+      : `${current.start.slice(0, 4)}-12-31`;
+    if (end < today) dateTo = end;
+  }
+
+  function rankingLink(authorRe: string) {
+    const params = new URLSearchParams({ authorRe, authorMatch: "exact", dateTo });
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    return `/ideas?${params}`;
+  }
 
   useEffect(() => {
     if (!scoped) return;
-    let search: { dateFrom?: string; dateTo?: string } = {};
-    if (current?.kind === "year") search = { dateFrom: current.start, dateTo: `${current.start.slice(0, 4)}-12-31` };
-    else if (current?.kind === "month") search = { dateFrom: monthRange(current.start).from, dateTo: monthRange(current.start).to };
-    else if (current?.kind === "week") search = { dateFrom: current.start, dateTo: addDays(current.start, 6) };
+    setDetailError(null);
+    if (dateFrom && dateFrom > dateTo) {
+      setDetail([]);
+      return;
+    }
     const controller = new AbortController();
     setDetail(null);
-    setDetailError(null);
-    searchIdeas(search, controller.signal)
+    searchIdeas({ dateFrom: dateFrom ?? "", dateTo }, controller.signal)
       .then(setDetail)
       .catch((e: unknown) => {
         if (isApiError(e) && e.kind === "aborted") return;
         setDetailError(isApiError(e) ? e.message : "Erro inesperado.");
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scopeKey]);
+  }, [scoped, dateFrom, dateTo]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +80,7 @@ export default function HomePage() {
     getSummary(controller.signal)
       .then((data) => {
         setSummary(data);
-        return searchIdeas({ dateFrom: data.weekStart }, controller.signal);
+        return searchIdeas({ dateFrom: data.weekStart, dateTo: todayIso() }, controller.signal);
       })
       .then(setWeek)
       .catch((e: unknown) => {
@@ -217,7 +231,7 @@ export default function HomePage() {
                       <span className="home__rank-name">
                         {index + 1}º · RE {author.authorRe}
                       </span>
-                      <Link to={`/ideas?authorRe=${author.authorRe}`} className="home__rank-link">
+                      <Link to={rankingLink(author.authorRe)} className="home__rank-link">
                         {author.total} {author.total === 1 ? "ideia" : "ideias"}
                       </Link>
                     </div>

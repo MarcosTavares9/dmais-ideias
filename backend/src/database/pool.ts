@@ -1,3 +1,4 @@
+import { BUSINESS_TIME_ZONE } from "../config/calendar.js";
 import pg from "pg";
 import { env } from "../config/env.js";
 
@@ -7,7 +8,7 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value: string) => value);
 
 export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
-  options: "-c DateStyle=ISO,YMD",
+  options: `-c DateStyle=ISO,YMD -c TimeZone=${BUSINESS_TIME_ZONE}`,
   max: env.DB_POOL_MAX,
   connectionTimeoutMillis: env.DB_CONNECTION_TIMEOUT_MS,
   query_timeout: env.DB_QUERY_TIMEOUT_MS,

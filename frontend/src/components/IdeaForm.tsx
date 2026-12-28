@@ -36,6 +36,7 @@ function validate(values: CreateIdeaInput): Partial<Record<FieldName, string>> {
   const errors: Partial<Record<FieldName, string>> = {};
   if (!/^[0-9]+$/.test(values.authorRe.trim())) errors.authorRe = "Informe o RE usando apenas números.";
   if (values.ideaDate === "") errors.ideaDate = "Informe a data da ficha.";
+  else if (values.ideaDate > todayIso()) errors.ideaDate = "A data da ficha não pode ser futura.";
   for (const { name } of TEXT_FIELDS) {
     if (values[name].trim() === "") errors[name] = "Preencha este campo.";
     else if (values[name].length > MAX_TEXT) errors[name] = `Use no máximo ${MAX_TEXT} caracteres.`;
@@ -167,6 +168,7 @@ export default function IdeaForm({
           <input
             id="ideaDate"
             type="date"
+            max={todayIso()}
             value={values.ideaDate}
             onChange={(e) => change("ideaDate", e.target.value)}
             aria-invalid={Boolean(errors.ideaDate)}

@@ -199,6 +199,7 @@ export async function listIdeas(signal?: AbortSignal, filter: IdeaStatus = "acti
 export interface IdeaSearch {
   status?: IdeaStatus;
   authorRe?: string;
+  authorMatch?: "exact"; // sem este parâmetro, busca por trecho
   ideaDate?: string; // data exata da ficha (AAAA-MM-DD)
   dateFrom?: string; // início do período
   dateTo?: string; // fim do período

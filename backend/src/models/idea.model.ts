@@ -16,6 +16,7 @@ export type IdeaStatus = typeof IDEA_STATUSES[number];
 export interface IdeaFilters {
   status: IdeaStatus;
   authorRe?: string;
+  authorMatch?: "exact"; // sem este parâmetro, busca por trecho
   ideaDate?: string; // data exata da ficha
   dateFrom?: string; // início do período (inclusive)
   dateTo?: string; // fim do período (inclusive)

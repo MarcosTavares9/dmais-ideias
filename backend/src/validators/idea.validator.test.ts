@@ -14,7 +14,7 @@ const valid = {
   currentProcess: "Hoje é feita manualmente",
   proposedImprovement: "Usar um painel de sombras",
   expectedBenefit: "Menos tempo parado",
-  ideaDate: "2026-12-28",
+  ideaDate: "2020-12-28",
 };
 
 // Executa a função e devolve o HttpError lançado (ou falha se não lançou).
@@ -65,8 +65,8 @@ describe("parseIdeaInput", () => {
     },
   );
 
-  it("aceita data futura (o enunciado não proíbe)", () => {
-    expect(() => parseIdeaInput({ ...valid, ideaDate: "2099-01-01" })).not.toThrow();
+  it("recusa data futura", () => {
+    expect(() => parseIdeaInput({ ...valid, ideaDate: "2099-01-01" })).toThrow(HttpError);
   });
 
   it("recusa campos extras, como uid, status e createdAt", () => {

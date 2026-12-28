@@ -15,9 +15,16 @@ function ideaValues(input: CreateIdeaInput): string[] {
 // "existing" traz TODAS as fichas ativas do mesmo autor e data (a mais recente primeiro).
 type CreationResult = { idea: Idea } | { existing: Idea[] };
 
+// O preenchimento com zeros só muda a apresentação. Não converter RE de até 64 dígitos em número.
+function authorKey(re: string): string {
+  return re.replace(/^0+/, "") || "0";
+}
+
+const AUTHOR_KEY_SQL = "coalesce(nullif(ltrim(author_re, '0'), ''), '0')";
+
 // Serializa operações do mesmo RE e data, inclusive se ainda não existir ficha.
 async function lockAuthorDate(client: PoolClient, authorRe: string, ideaDate: string): Promise<void> {
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${authorRe}:${ideaDate}`]);
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${authorKey(authorRe)}:${ideaDate}`]);
 }
 
 // Fichas ativas do mesmo autor e data, da mais recente para a mais antiga
@@ -30,10 +37,10 @@ async function findActiveDuplicates(
 ): Promise<Idea[]> {
   const { rows } = await client.query<IdeaRow>(
     `SELECT ${COLUMNS} FROM ideas
-     WHERE author_re = $1 AND idea_date = $2 AND status = 'active'
+     WHERE ${AUTHOR_KEY_SQL} = $1 AND idea_date = $2 AND status = 'active'
        AND ($3::uuid IS NULL OR uid <> $3::uuid)
      ORDER BY idea_number DESC`,
-    [authorRe, ideaDate, excludeUid ?? null],
+    [authorKey(authorRe), ideaDate, excludeUid ?? null],
   );
   return rows.map(toIdea);
 }
@@ -77,8 +84,13 @@ export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
     params.push(value);
     conditions.push(condition.replace("?", `$${params.length}`));
   };
-  // O RE é comparado sem zeros à esquerda: buscar 542 encontra 000542.
-  if (filters.authorRe !== undefined) add("position(? in author_re) > 0", filters.authorRe); // contém o trecho digitado (início, meio ou fim)
+  // Busca por trecho no original ou por RE completo com preenchimento diferente.
+  if (filters.authorRe !== undefined && filters.authorMatch === "exact") {
+    add(`${AUTHOR_KEY_SQL} = ?`, authorKey(filters.authorRe));
+  } else if (filters.authorRe !== undefined) {
+    params.push(filters.authorRe, authorKey(filters.authorRe));
+    conditions.push(`(position($${params.length - 1} in author_re) > 0 OR ${AUTHOR_KEY_SQL} = $${params.length})`);
+  }
   if (filters.ideaDate !== undefined) add("idea_date = ?", filters.ideaDate);
   if (filters.dateFrom !== undefined) add("idea_date >= ?", filters.dateFrom);
   if (filters.dateTo !== undefined) add("idea_date <= ?", filters.dateTo);
@@ -129,7 +141,7 @@ export async function replaceIdea(
       return { outcome: "inactive" };
     }
 
-    if (row.author_re !== input.authorRe || row.idea_date !== input.ideaDate) {
+    if (authorKey(row.author_re) !== authorKey(input.authorRe) || row.idea_date !== input.ideaDate) {
       const existing = await findActiveDuplicates(client, input.authorRe, input.ideaDate, uid);
       const latest = existing[0];
       if (latest && latest.uid !== confirmExistingUid) {
@@ -249,18 +261,19 @@ export async function getSummary(): Promise<IdeaSummary> {
     pool.query<{ week_start: string; month_start: string; total: number; this_week: number; this_month: number }>(
       `SELECT date_trunc('week', current_date)::date AS week_start,
               date_trunc('month', current_date)::date AS month_start,
-              count(*) FILTER (WHERE status = 'active')::int AS total,
+              count(*) FILTER (WHERE status = 'active' AND idea_date <= current_date)::int AS total,
               count(*) FILTER (WHERE status = 'active'
-                               AND idea_date >= date_trunc('week', current_date)::date)::int AS this_week,
+                               AND idea_date BETWEEN date_trunc('week', current_date)::date AND current_date)::int AS this_week,
               count(*) FILTER (WHERE status = 'active'
-                               AND idea_date >= date_trunc('month', current_date)::date)::int AS this_month
+                               AND idea_date BETWEEN date_trunc('month', current_date)::date AND current_date)::int AS this_month
        FROM ideas`,
     ),
     pool.query<{ start: string; total: number }>(
       `SELECT s.start, count(i.uid)::int AS total
        FROM (SELECT date_trunc('week', current_date)::date - 7 * g AS start
              FROM generate_series(0, $1::int - 1) AS g) AS s
-       LEFT JOIN ideas i ON i.status = 'active' AND i.idea_date >= s.start AND i.idea_date < s.start + 7
+       LEFT JOIN ideas i ON i.status = 'active' AND i.idea_date <= current_date
+                        AND i.idea_date >= s.start AND i.idea_date < s.start + 7
        GROUP BY s.start ORDER BY s.start`,
       [SUMMARY_WEEKS],
     ),
@@ -268,17 +281,18 @@ export async function getSummary(): Promise<IdeaSummary> {
       `SELECT s.start, count(i.uid)::int AS total
        FROM (SELECT (date_trunc('month', current_date) - make_interval(months => g))::date AS start
              FROM generate_series(0, $1::int - 1) AS g) AS s
-       LEFT JOIN ideas i ON i.status = 'active' AND i.idea_date >= s.start
+       LEFT JOIN ideas i ON i.status = 'active' AND i.idea_date <= current_date
+                        AND i.idea_date >= s.start
                         AND i.idea_date < (s.start + interval '1 month')::date
        GROUP BY s.start ORDER BY s.start`,
       [SUMMARY_MONTHS],
     ),
     // Ranking do mês atual: quem mais teve ideias ativas (empate: RE menor primeiro).
     pool.query<{ author_re: string; total: number }>(
-      `SELECT author_re, count(*)::int AS total
+      `SELECT ${AUTHOR_KEY_SQL} AS author_re, count(*)::int AS total
        FROM ideas
-       WHERE status = 'active' AND idea_date >= date_trunc('month', current_date)::date
-       GROUP BY author_re ORDER BY total DESC, author_re LIMIT $1`,
+       WHERE status = 'active' AND idea_date BETWEEN date_trunc('month', current_date)::date AND current_date
+       GROUP BY 1 ORDER BY total DESC, author_re LIMIT $1`,
       [SUMMARY_TOP_AUTHORS],
     ),
   ]);

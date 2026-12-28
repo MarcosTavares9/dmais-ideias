@@ -87,7 +87,10 @@ export function yearsOf(dates: string[], currentYear: number): Bucket[] {
 // Ranking de autores: mais ideias primeiro; empate, menor RE primeiro.
 export function rankAuthors(authors: string[], limit = 5): { authorRe: string; total: number }[] {
   const totals = new Map<string, number>();
-  for (const re of authors) totals.set(re, (totals.get(re) ?? 0) + 1);
+  for (const re of authors) {
+    const key = re.replace(/^0+/, "") || "0";
+    totals.set(key, (totals.get(key) ?? 0) + 1);
+  }
   return [...totals]
     .map(([authorRe, total]) => ({ authorRe, total }))
     .sort((a, b) => b.total - a.total || a.authorRe.localeCompare(b.authorRe))

@@ -13,12 +13,11 @@ export function formatDateTime(iso: string): string {
   return date.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
 }
 
-// Data de hoje no fuso local, no formato AAAA-MM-DD (valor do <input type="date">).
+// Mesma data civil da API, mesmo quando o navegador está em outro fuso.
+const isoDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" });
+
 export function todayIso(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  return isoDate.format(new Date());
 }
 
 export function truncate(text: string, max: number): string {

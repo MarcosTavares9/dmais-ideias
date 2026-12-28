@@ -1,3 +1,4 @@
+import { todayIso } from "../config/calendar.js";
 import { z } from "zod";
 import { HttpError, type FieldError } from "../errors/http-error.js";
 import { IDEA_STATUSES, type CreateIdeaInput, type IdeaFilters } from "../models/idea.model.js";
@@ -43,7 +44,9 @@ const ideaInputSchema = z.strictObject(
     currentProcess: textField("Como é feito hoje"),
     proposedImprovement: textField("Como pode ser melhorado"),
     expectedBenefit: textField("Qual é o benefício"),
-    ideaDate: ideaDateField,
+    ideaDate: ideaDateField.refine((date) => date <= todayIso(), {
+      error: "A data da ficha não pode ser futura.",
+    }),
   },
   {
     error: (issue) =>
@@ -79,6 +82,7 @@ const listFiltersSchema = z.strictObject(
   {
     status: z.enum(IDEA_STATUSES, { error: "Status inválido. Use active, cancelled ou deleted." }).default("active"),
     authorRe: authorReField.optional(),
+    authorMatch: z.literal("exact", { error: "Use exact para buscar o RE completo." }).optional(),
     ideaDate: ideaDateField.optional(),
     dateFrom: ideaDateField.optional(),
     dateTo: ideaDateField.optional(),
@@ -93,7 +97,7 @@ const listFiltersSchema = z.strictObject(
   {
     error: (issue) =>
       issue.code === "unrecognized_keys"
-        ? "Filtro desconhecido. Use status, authorRe, ideaDate, dateFrom, dateTo ou ideaNumber."
+        ? "Filtro desconhecido. Use status, authorRe, authorMatch, ideaDate, dateFrom, dateTo ou ideaNumber."
         : "Filtros inválidos.",
   },
 );
@@ -109,6 +113,11 @@ export function parseIdeaFilters(rawQuery: unknown): IdeaFilters {
   if (!result.success) throw invalidData(result.error);
 
   const filters = result.data;
+  if (filters.authorMatch && !filters.authorRe) {
+    throw new HttpError(400, "Dados inválidos. Corrija os campos indicados.", [
+      { field: "authorRe", message: "Informe o RE para a busca exata." },
+    ]);
+  }
   if (filters.dateFrom !== undefined && filters.dateTo !== undefined && filters.dateFrom > filters.dateTo) {
     throw new HttpError(400, "Dados inválidos. Corrija os campos indicados.", [
       { field: "dateFrom", message: "A data inicial não pode ser maior que a data final." },
