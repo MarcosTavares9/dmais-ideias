@@ -1,0 +1,28 @@
+-- Dados de DEMONSTRAÇÃO (fictícios): 20 ideias em 2025, para mostrar o gráfico "Por ano".
+-- Rode UMA vez, depois do schema.sql (pode ser antes ou depois do seed-demo.sql):
+--   psql -X -v ON_ERROR_STOP=1 -h localhost -U <usuario> -d <banco> -f database/seed-demo-2025.sql
+-- Cada par (RE, data) aparece uma única vez, então não gera aviso de ficha repetida.
+BEGIN;
+INSERT INTO ideas (author_re, improvement_area, current_process, proposed_improvement, expected_benefit, idea_date)
+VALUES
+  ('004000', 'Padronizar a conferência de peças na pintura', 'A conferência é feita de memória, cada turno do seu jeito.', 'Criar um checklist ilustrado fixado no posto de trabalho.', 'Menos retrabalho e menos refugo.', '2025-01-14'),
+  ('004037', 'Organizar as ferramentas do almoxarifado', 'As ferramentas ficam em caixas comuns e o operador perde tempo procurando.', 'Instalar um painel de sombras com cada ferramenta no seu lugar.', 'Menos tempo de procura e mais controle das ferramentas.', '2025-01-28'),
+  ('004074', 'Reduzir deslocamentos na manutenção', 'O operador caminha várias vezes até o almoxarifado para buscar materiais.', 'Deixar um kit de reposição ao lado do posto, reabastecido uma vez por turno.', 'Mais tempo produtivo.', '2025-02-11'),
+  ('004014', 'Sinalizar os riscos na logística interna', 'A sinalização do piso está apagada e há pontos de risco sem aviso.', 'Refazer a demarcação e colocar placas visuais nos pontos críticos.', 'Menos quase-acidentes e ambiente mais seguro.', '2025-02-25'),
+  ('004051', 'Registrar as ocorrências da montagem de forma simples', 'As ocorrências são anotadas em papel solto e se perdem.', 'Usar um quadro de registro único, revisado na reunião diária.', 'Problemas recorrentes ficam visíveis e são tratados.', '2025-03-12'),
+  ('004088', 'Padronizar a conferência de peças na pintura', 'A conferência é feita de memória, cada turno do seu jeito.', 'Criar um checklist ilustrado fixado no posto de trabalho.', 'Menos retrabalho e menos refugo.', '2025-04-08'),
+  ('004028', 'Organizar as ferramentas do almoxarifado', 'As ferramentas ficam em caixas comuns e o operador perde tempo procurando.', 'Instalar um painel de sombras com cada ferramenta no seu lugar.', 'Menos tempo de procura e mais controle das ferramentas.', '2025-04-22'),
+  ('004065', 'Reduzir deslocamentos na manutenção', 'O operador caminha várias vezes até o almoxarifado para buscar materiais.', 'Deixar um kit de reposição ao lado do posto, reabastecido uma vez por turno.', 'Mais tempo produtivo.', '2025-05-13'),
+  ('004005', 'Sinalizar os riscos na logística interna', 'A sinalização do piso está apagada e há pontos de risco sem aviso.', 'Refazer a demarcação e colocar placas visuais nos pontos críticos.', 'Menos quase-acidentes e ambiente mais seguro.', '2025-05-27'),
+  ('004042', 'Registrar as ocorrências da montagem de forma simples', 'As ocorrências são anotadas em papel solto e se perdem.', 'Usar um quadro de registro único, revisado na reunião diária.', 'Problemas recorrentes ficam visíveis e são tratados.', '2025-06-10'),
+  ('004079', 'Padronizar a conferência de peças na pintura', 'A conferência é feita de memória, cada turno do seu jeito.', 'Criar um checklist ilustrado fixado no posto de trabalho.', 'Menos retrabalho e menos refugo.', '2025-06-24'),
+  ('004019', 'Organizar as ferramentas do almoxarifado', 'As ferramentas ficam em caixas comuns e o operador perde tempo procurando.', 'Instalar um painel de sombras com cada ferramenta no seu lugar.', 'Menos tempo de procura e mais controle das ferramentas.', '2025-07-08'),
+  ('004000', 'Reduzir deslocamentos na manutenção', 'O operador caminha várias vezes até o almoxarifado para buscar materiais.', 'Deixar um kit de reposição ao lado do posto, reabastecido uma vez por turno.', 'Mais tempo produtivo.', '2025-08-12'),
+  ('004037', 'Sinalizar os riscos na logística interna', 'A sinalização do piso está apagada e há pontos de risco sem aviso.', 'Refazer a demarcação e colocar placas visuais nos pontos críticos.', 'Menos quase-acidentes e ambiente mais seguro.', '2025-08-26'),
+  ('004074', 'Registrar as ocorrências da montagem de forma simples', 'As ocorrências são anotadas em papel solto e se perdem.', 'Usar um quadro de registro único, revisado na reunião diária.', 'Problemas recorrentes ficam visíveis e são tratados.', '2025-09-09'),
+  ('004014', 'Padronizar a conferência de peças na pintura', 'A conferência é feita de memória, cada turno do seu jeito.', 'Criar um checklist ilustrado fixado no posto de trabalho.', 'Menos retrabalho e menos refugo.', '2025-09-23'),
+  ('004051', 'Organizar as ferramentas do almoxarifado', 'As ferramentas ficam em caixas comuns e o operador perde tempo procurando.', 'Instalar um painel de sombras com cada ferramenta no seu lugar.', 'Menos tempo de procura e mais controle das ferramentas.', '2025-10-14'),
+  ('004088', 'Reduzir deslocamentos na manutenção', 'O operador caminha várias vezes até o almoxarifado para buscar materiais.', 'Deixar um kit de reposição ao lado do posto, reabastecido uma vez por turno.', 'Mais tempo produtivo.', '2025-10-28'),
+  ('004028', 'Sinalizar os riscos na logística interna', 'A sinalização do piso está apagada e há pontos de risco sem aviso.', 'Refazer a demarcação e colocar placas visuais nos pontos críticos.', 'Menos quase-acidentes e ambiente mais seguro.', '2025-11-11'),
+  ('004065', 'Registrar as ocorrências da montagem de forma simples', 'As ocorrências são anotadas em papel solto e se perdem.', 'Usar um quadro de registro único, revisado na reunião diária.', 'Problemas recorrentes ficam visíveis e são tratados.', '2025-12-09');
+COMMIT;

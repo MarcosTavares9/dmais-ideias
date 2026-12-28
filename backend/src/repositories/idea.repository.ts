@@ -1,20 +1,9 @@
-import type { Pool, PoolClient } from "pg";
+import type { PoolClient } from "pg";
 import { pool } from "../database/pool.js";
 import { toIdea, type CreateIdeaInput, type Idea, type IdeaFilters, type IdeaRow, type IdeaStatus } from "../models/idea.model.js";
 
-// O número da ideia não é guardado: a view ideas_numbered o calcula pela ordem de cadastro.
-const VIEW = "ideas_numbered";
 const COLUMNS = `uid, idea_number, status, status_reason, updated_at, author_re, improvement_area,
   current_process, proposed_improvement, expected_benefit, idea_date, created_at`;
-
-type Queryable = Pool | PoolClient;
-
-// Lê a ficha (com o número calculado) depois de uma escrita.
-async function loadIdea(db: Queryable, uid: string): Promise<Idea> {
-  const { rows } = await db.query<IdeaRow>(`SELECT ${COLUMNS} FROM ${VIEW} WHERE uid = $1`, [uid]);
-  if (!rows[0]) throw new Error("Ficha não encontrada após a gravação.");
-  return toIdea(rows[0]);
-}
 
 function ideaValues(input: CreateIdeaInput): string[] {
   return [
@@ -40,7 +29,7 @@ async function findActiveDuplicates(
   excludeUid?: string,
 ): Promise<Idea[]> {
   const { rows } = await client.query<IdeaRow>(
-    `SELECT ${COLUMNS} FROM ${VIEW}
+    `SELECT ${COLUMNS} FROM ideas
      WHERE author_re = $1 AND idea_date = $2 AND status = 'active'
        AND ($3::uuid IS NULL OR uid <> $3::uuid)
      ORDER BY idea_number DESC`,
@@ -62,14 +51,14 @@ export async function insertIdea(input: CreateIdeaInput, confirmExistingUid?: st
       return { existing };
     }
 
-    const { rows } = await client.query<{ uid: string }>(
+    const { rows } = await client.query<IdeaRow>(
       `INSERT INTO ideas
          (author_re, improvement_area, current_process, proposed_improvement, expected_benefit, idea_date)
-       VALUES ($1, $2, $3, $4, $5, $6) RETURNING uid`,
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING ${COLUMNS}`,
       ideaValues(input),
     );
     if (!rows[0]) throw new Error("Cadastro sem retorno.");
-    const idea = await loadIdea(client, rows[0].uid);
+    const idea = toIdea(rows[0]);
     await client.query("COMMIT");
     return { idea };
   } catch (error) {
@@ -96,14 +85,14 @@ export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
   if (filters.ideaNumber !== undefined) add("idea_number = ?", filters.ideaNumber);
 
   const { rows } = await pool.query<IdeaRow>(
-    `SELECT ${COLUMNS} FROM ${VIEW} WHERE ${conditions.join(" AND ")} ORDER BY idea_number DESC`,
+    `SELECT ${COLUMNS} FROM ideas WHERE ${conditions.join(" AND ")} ORDER BY idea_number DESC`,
     params,
   );
   return rows.map(toIdea);
 }
 
 export async function findIdeaByUid(uid: string): Promise<Idea | null> {
-  const { rows } = await pool.query<IdeaRow>(`SELECT ${COLUMNS} FROM ${VIEW} WHERE uid = $1`, [uid]);
+  const { rows } = await pool.query<IdeaRow>(`SELECT ${COLUMNS} FROM ideas WHERE uid = $1`, [uid]);
   return rows[0] ? toIdea(rows[0]) : null;
 }
 
@@ -149,14 +138,14 @@ export async function replaceIdea(
       }
     }
 
-    const { rows } = await client.query<{ uid: string }>(
+    const { rows } = await client.query<IdeaRow>(
       `UPDATE ideas SET author_re = $1, improvement_area = $2, current_process = $3,
          proposed_improvement = $4, expected_benefit = $5, idea_date = $6, updated_at = now()
-       WHERE uid = $7 RETURNING uid`,
+       WHERE uid = $7 RETURNING ${COLUMNS}`,
       [...ideaValues(input), uid],
     );
     if (!rows[0]) throw new Error("Edição sem retorno.");
-    const idea = await loadIdea(client, rows[0].uid);
+    const idea = toIdea(rows[0]);
     await client.query("COMMIT");
     return { outcome: "updated", idea };
   } catch (error) {
@@ -168,12 +157,12 @@ export async function replaceIdea(
 }
 
 export async function retireIdea(uid: string, status: "deleted" | "cancelled", reason: string): Promise<Idea | null> {
-  const { rows } = await pool.query<{ uid: string }>(
+  const { rows } = await pool.query<IdeaRow>(
     `UPDATE ideas SET status = $2, status_reason = $3, updated_at = now()
-     WHERE uid = $1 AND status = 'active' RETURNING uid`,
+     WHERE uid = $1 AND status = 'active' RETURNING ${COLUMNS}`,
     [uid, status, reason],
   );
-  return rows[0] ? loadIdea(pool, rows[0].uid) : null;
+  return rows[0] ? toIdea(rows[0]) : null;
 }
 
 export type RestoreResult =
@@ -200,11 +189,7 @@ export async function restoreIdea(uid: string, confirmExistingUid?: string): Pro
     }
     await lockAuthorDate(client, key.author_re, key.idea_date);
 
-    // FOR UPDATE não vale na view (tem função de janela): trava a linha na tabela.
-    const current = await client.query<{ status: IdeaStatus; author_re: string; idea_date: string }>(
-      "SELECT status, author_re, idea_date FROM ideas WHERE uid = $1 FOR UPDATE",
-      [uid],
-    );
+    const current = await client.query<IdeaRow>(`SELECT ${COLUMNS} FROM ideas WHERE uid = $1 FOR UPDATE`, [uid]);
     const row = current.rows[0];
     if (!row) {
       await client.query("ROLLBACK");
@@ -212,7 +197,7 @@ export async function restoreIdea(uid: string, confirmExistingUid?: string): Pro
     }
     if (row.status === "active") {
       await client.query("COMMIT");
-      return { outcome: "restored", idea: await loadIdea(client, uid) };
+      return { outcome: "restored", idea: toIdea(row) };
     }
 
     const existing = await findActiveDuplicates(client, row.author_re, row.idea_date, uid);
@@ -222,12 +207,12 @@ export async function restoreIdea(uid: string, confirmExistingUid?: string): Pro
       return { outcome: "duplicate", existing };
     }
 
-    const { rows } = await client.query<{ uid: string }>(
-      "UPDATE ideas SET status = 'active', status_reason = NULL, updated_at = now() WHERE uid = $1 RETURNING uid",
+    const { rows } = await client.query<IdeaRow>(
+      `UPDATE ideas SET status = 'active', status_reason = NULL, updated_at = now() WHERE uid = $1 RETURNING ${COLUMNS}`,
       [uid],
     );
     if (!rows[0]) throw new Error("Restauração sem retorno.");
-    const idea = await loadIdea(client, rows[0].uid);
+    const idea = toIdea(rows[0]);
     await client.query("COMMIT");
     return { outcome: "restored", idea };
   } catch (error) {
