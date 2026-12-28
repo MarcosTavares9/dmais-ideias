@@ -85,7 +85,6 @@ Uma única tabela, `ideas` (veja o [DER](docs/der.png)):
 | Coluna | Tipo | Observações |
 |---|---|---|
 | `uid` | uuid | Chave primária, aleatória. Usada nas URLs |
-| `idea_number` | integer | Único, `GENERATED ALWAYS AS IDENTITY`. É o "Ideia N" exibido |
 | `author_re` | text | Só dígitos. Texto para preservar zeros (`000542` ≠ `542`) |
 | `improvement_area` | text | O que pode ser melhorado |
 | `current_process` | text | Como é feito hoje |
@@ -97,7 +96,7 @@ Uma única tabela, `ideas` (veja o [DER](docs/der.png)):
 | `status_reason` | text | Motivo informado ao cancelar ou excluir (obrigatório na tela e na API; vazio em ideias ativas e antigas) |
 
 Decisões:
-- O número vem de uma **identidade do banco**, não de `MAX(id)+1`, então não duplica em cadastros simultâneos. Falhas podem deixar lacunas na numeração; é normal.
+- O **número da ideia (Nº) não é uma coluna**: a view `ideas_numbered` o calcula (`row_number()` pela ordem de cadastro, `created_at`). Como a exclusão é lógica, a linha continua na tabela e o número não muda nem é reaproveitado. A API lê as fichas dessa view.
 - `idea_date` é separada de `created_at`, pois as fichas são recolhidas todo mês.
 - **Restrições `CHECK`** impedem texto em branco (inclusive espaço não separável), RE com letras e datas infinitas, mesmo em inserções diretas no banco.
 - Cancelar e excluir **não apagam a linha**: mudam o `status`, preservando o histórico.
@@ -149,10 +148,11 @@ docs/           DER
 
 - **Sem autenticação** (fora do escopo do enunciado). Qualquer pessoa com acesso à API pode editar, cancelar e excluir. O `uid` dificulta adivinhar endereços, mas **não é controle de acesso**. Use apenas dados fictícios.
 - **RE:** assumido como número com 1 a 64 dígitos. **Datas futuras** não são bloqueadas, pois o enunciado não define a regra.
-- **Numeração:** começa em 1. Para continuar a da planilha atual: `ALTER TABLE ideas ALTER COLUMN idea_number RESTART WITH N;`.
+- **Numeração calculada:** começa em 1 e segue a ordem de cadastro. Não dá para "continuar a numeração da planilha antiga" (seria preciso somar um deslocamento). Se duas fichas forem cadastradas no mesmo instante por pessoas diferentes, a ordem (e o número) segue a hora de gravação. Apagar linhas direto no banco (fora do sistema) renumera as seguintes.
 - **Sem paginação** na listagem, aceitável para o volume de um MVP.
 - **Sem CORS:** em desenvolvimento o proxy do Vite resolve. Para servir o build do frontend separadamente, será preciso um proxy reverso ou configurar CORS.
 - **Testes de integração com o banco** ainda não estão automatizados; a regra de ficha repetida e os filtros foram verificados manualmente em um esquema temporário do PostgreSQL.
+- `database/migrations/002-numero-calculado.sql` serve a quem criou o banco com o número gravado em coluna (`idea_number`): cria a view, confere que nenhum número muda e remove a coluna.
 - `database/migrations/001-motivo-cancelamento-exclusao.sql` serve a quem criou o banco antes do motivo de cancelamento e exclusão (adiciona a coluna `status_reason`, sem apagar dados; pode rodar de novo). Instalações novas já vêm com ela no `schema.sql`.
 - `database/seed-demo.sql` é opcional: 50 ideias fictícias (10 por mês, de agosto a dezembro de 2026) para ver o gráfico. Rode uma vez só.
 - `database/migrate-ideas-uid.sql` serve apenas a quem tem a versão antiga da tabela (com `id`). Instalações novas usam só o `schema.sql`.
