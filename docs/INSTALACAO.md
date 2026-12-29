@@ -85,11 +85,15 @@ Os dados e as credenciais do Compose são de demonstração local. O volume pers
 
 ## 3. Alternativa sem Docker
 
-Instale [Node.js](https://nodejs.org/en/download) 22.12 ou superior com npm 10 ou superior e [PostgreSQL 18](https://www.postgresql.org/download/) com o cliente psql. Inicie o serviço do PostgreSQL. Confira `node -v`, `npm -v` e `psql --version`. Os comandos partem da raiz do projeto.
+Siga as etapas na ordem: **(1)** programas, **(2)** banco, **(3)** backend, **(4)** frontend, **(5)** conferência. Cada etapa depende da anterior. Os comandos partem da raiz do projeto, a pasta que contém `compose.yaml`, `backend` e `frontend`.
 
-### Banco novo com dados de demonstração
+### Etapa 1. Instalar os programas
 
-O [script de instalação](../database/setup.sql) cria a conta `ideias`, solicita uma senha nova duas vezes, cria o banco, as tabelas, o histórico e as 92 fichas. Use um administrador local com permissão de criar usuários e bancos. O script para se o usuário ou o banco já existir. Em uma base existente, consulte [Banco e migrações](BANCO.md).
+Instale [Node.js](https://nodejs.org/en/download) 22.12 ou superior com npm 10 ou superior e [PostgreSQL 18](https://www.postgresql.org/download/) com o cliente psql. Inicie o serviço do PostgreSQL. Confira `node -v`, `npm -v` e `psql --version`.
+
+### Etapa 2. Criar o banco com dados de demonstração
+
+O [script de instalação](../database/setup.sql) cria a conta `ideias`, cria o banco, as tabelas, o histórico e as 92 fichas. Ele pede **uma senha nova duas vezes** (digite a mesma, sem ver os caracteres) e você a usará na etapa 3. Use um administrador local com permissão de criar usuários e bancos. O script para se o usuário ou o banco já existir. Em uma base existente, consulte [Banco e migrações](BANCO.md).
 
 **Windows, PowerShell**. Use a senha administrativa definida na instalação do PostgreSQL quando o psql pedir autenticação. Substitua o diretório se a instalação estiver em outro local.
 
@@ -103,7 +107,13 @@ O [script de instalação](../database/setup.sql) cria a conta `ideias`, solicit
 psql -X -d postgres -f database/setup.sql
 ```
 
-**Linux, Terminal**. No Ubuntu ou Debian com autenticação local do administrador pelo sistema, use estes comandos na raiz. O primeiro pede a senha nova de `ideias`. O último solicita essa mesma senha para a carga.
+**Linux, Terminal**. Se você tem a senha do administrador `postgres`, use o comando curto, igual ao do macOS.
+
+```bash
+psql -X -h localhost -U postgres -d postgres -f database/setup.sql
+```
+
+Se o Ubuntu ou Debian só aceita o administrador pelo sistema, use estes três comandos. O primeiro pede a senha nova de `ideias`. O último pede essa mesma senha para carregar as tabelas e as fichas.
 
 ```bash
 sudo -u postgres createuser --pwprompt ideias
@@ -111,9 +121,9 @@ sudo -u postgres createdb --owner=ideias ideias_db
 psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/schema.sql -f database/seed-demo-2025.sql -f database/seed-demo-2026-jan-jul.sql -f database/seed-demo.sql
 ```
 
-Se você usa senha de administrador no Linux, a versão curta é `psql -X -h localhost -U postgres -d postgres -f database/setup.sql`.
+No fim, o psql mostra `fichas | 92`. Esse é o sinal de que o banco está pronto.
 
-### Backend
+### Etapa 3. Subir o backend
 
 Abra um terminal na raiz e execute os comandos abaixo. No PowerShell, use `Copy-Item .env.example .env` no lugar de `cp .env.example .env`. Preserve seu `.env` caso já exista.
 
@@ -131,9 +141,9 @@ DATABASE_URL=postgresql://ideias:SUA_SENHA@127.0.0.1:5432/ideias_db
 
 No mesmo terminal, execute `npm run dev`. Deixe-o aberto e confira [a saúde da API](http://127.0.0.1:3000/health). Se o PowerShell bloquear `npm.ps1`, use `npm.cmd` em vez de `npm`.
 
-### Frontend
+### Etapa 4. Subir o frontend
 
-Abra outro terminal na raiz do projeto.
+Mantenha o backend aberto e abra outro terminal na raiz do projeto.
 
 ```sh
 cd frontend
@@ -142,3 +152,9 @@ npm run dev
 ```
 
 Abra o endereço que o Vite exibir, normalmente [localhost:5173](http://localhost:5173). O Vite encaminha as chamadas JSON para a porta 3000. Se mudou a porta do backend, configure `DMAIS_BACKEND_URL` em `frontend/.env`. Para encerrar, use Ctrl+C em cada terminal.
+
+### Etapa 5. Conferir
+
+1. Abra [a saúde da API](http://127.0.0.1:3000/health). O esperado é `{"status":"ok","database":"ok"}`.
+2. Abra [localhost:5173](http://localhost:5173). A tela inicial deve mostrar o painel com as 92 fichas de demonstração.
+3. Se o banco responder `ok` mas a lista vier vazia, o `DATABASE_URL` aponta para outro banco. Se a API não subir, confira a senha e se o PostgreSQL está ligado na porta 5432.
