@@ -8,8 +8,10 @@ export interface CreateIdeaInput {
   ideaDate: string; // YYYY-MM-DD
 }
 
-export const IDEA_STATUSES = ["pending", "in_review", "approved", "rejected", "cancelled", "deleted"] as const;
+export const IDEA_STATUSES = ["pending", "in_review", "approved", "rejected", "deleted"] as const;
 export type IdeaStatus = typeof IDEA_STATUSES[number];
+// As fichas migradas mantêm os eventos anteriores à migração 005.
+export type HistoricalStatus = IdeaStatus | "cancelled";
 
 // Filtros da listagem (todos opcionais, exceto o status, que assume "active").
 // Os filtros se combinam com E.

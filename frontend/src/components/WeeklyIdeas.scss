@@ -1,0 +1,33 @@
+@reference "../index.css";
+
+.home {
+  // Ideias desta semana.
+  &__week-head {
+    @apply flex items-baseline justify-between;
+  }
+
+  &__week-all {
+    @apply text-sm text-brand-600 hover:underline;
+  }
+
+  &__week-list {
+    @apply mt-3 divide-y divide-steel-100;
+  }
+
+  &__week-item {
+    @apply block py-2 hover:bg-steel-50 sm:py-2.5;
+  }
+
+  // No celular mostra só as 3 primeiras (o "Ver todas" leva ao resto).
+  &__week-extra {
+    @apply hidden sm:list-item;
+  }
+
+  &__week-title {
+    @apply truncate text-sm font-semibold text-navy-900;
+  }
+
+  &__week-meta {
+    @apply text-xs text-steel-600;
+  }
+}

@@ -1,0 +1,10 @@
+@reference "../index.css";
+
+.idea-detail {
+  &__history-title { @apply mb-2 text-lg font-bold text-navy-900; }
+  &__history {
+    @apply divide-y divide-steel-100 text-sm;
+    li { @apply grid gap-2 py-3 sm:grid-cols-[11rem_minmax(0,1fr)]; }
+    time { @apply text-steel-600; }
+  }
+}

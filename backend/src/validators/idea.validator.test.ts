@@ -109,8 +109,8 @@ describe("parseIdeaFilters", () => {
   });
 
   it("combina filtros e converte o número da ideia", () => {
-    expect(parseIdeaFilters({ authorRe: "000542", ideaDate: "2026-12-28", ideaNumber: "7", status: "cancelled" })).toEqual({
-      status: "cancelled",
+    expect(parseIdeaFilters({ authorRe: "000542", ideaDate: "2026-12-28", ideaNumber: "7", status: "rejected" })).toEqual({
+      status: "rejected",
       authorRe: "000542",
       ideaDate: "2026-12-28",
       ideaNumber: 7,
@@ -152,20 +152,20 @@ describe("parseIdeaFilters", () => {
 });
 
 describe("parseStatusChange", () => {
-  it("aceita cancelled com motivo e active sem motivo", () => {
-    expect(parseStatusChange({ status: "cancelled", reason: "  Duplicada  " })).toEqual({ status: "cancelled", reason: "Duplicada" });
+  it("aceita rejected com motivo e active sem motivo", () => {
+    expect(parseStatusChange({ status: "rejected", reason: "  Inviável  " })).toEqual({ status: "rejected", reason: "Inviável" });
     expect(parseStatusChange({ status: "active" })).toEqual({ status: "active" });
   });
 
-  it("exige o motivo ao cancelar, informando o campo", () => {
-    for (const body of [{ status: "cancelled" }, { status: "cancelled", reason: "   " }, { status: "cancelled", reason: "x".repeat(501) }]) {
+  it("exige o motivo ao reprovar, informando o campo", () => {
+    for (const body of [{ status: "rejected" }, { status: "rejected", reason: "   " }, { status: "rejected", reason: "x".repeat(501) }]) {
       const error = failure(() => parseStatusChange(body));
       expect(error.status).toBe(400);
       expect(error.fieldErrors?.[0]?.field).toBe("reason");
     }
   });
 
-  it.each([{}, { status: "deleted" }, { status: "xyz" }, { status: "cancelled", reason: "ok", x: 1 }, { status: "active", reason: "ok" }, null, "cancelled"])(
+  it.each([{}, { status: "deleted" }, { status: "xyz" }, { status: "rejected", reason: "ok", x: 1 }, { status: "active", reason: "ok" }, null, "rejected"])(
     "recusa %j",
     (body) => {
       expect(() => parseStatusChange(body)).toThrow(HttpError);

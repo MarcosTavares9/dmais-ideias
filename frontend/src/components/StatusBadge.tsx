@@ -1,7 +1,7 @@
-import type { IdeaStatus } from "../services/api";
+import type { HistoricalStatus } from "../services/api";
 import "./StatusBadge.scss";
 
-const LABELS: Record<IdeaStatus, string> = {
+const LABELS: Record<HistoricalStatus, string> = {
   pending: "Pendente",
   in_review: "Em análise",
   approved: "Aprovada",
@@ -10,10 +10,10 @@ const LABELS: Record<IdeaStatus, string> = {
   deleted: "Excluída",
 };
 
-export function statusLabel(status: IdeaStatus): string {
+export function statusLabel(status: HistoricalStatus): string {
   return LABELS[status];
 }
 
-export default function StatusBadge({ status }: { status: IdeaStatus }) {
+export default function StatusBadge({ status }: { status: HistoricalStatus }) {
   return <span className={`status-badge status-badge--${status}`}>{LABELS[status]}</span>;
 }

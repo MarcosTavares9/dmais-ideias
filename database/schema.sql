@@ -9,7 +9,7 @@ BEGIN;
 -- ideas: cada linha é uma ficha do programa D+Ideias.
 --
 -- uid identifica a ficha na API. O banco também gera o número exibido
--- ao operador, sem reutilizá-lo após exclusão lógica ou cancelamento.
+-- ao operador, sem reutilizá-lo após exclusão lógica.
 -- author_re RE do autor. TEXT (não número) para preservar zeros à esquerda.
 --           Sem UNIQUE: o mesmo autor pode registrar várias ideias.
 -- idea_date Data em que a FICHA foi preenchida (informada pelo operador).
@@ -59,14 +59,14 @@ COMMENT ON COLUMN ideas.author_re  IS 'RE do autor (texto, apenas dígitos)';
 COMMENT ON COLUMN ideas.idea_date  IS 'Data de preenchimento da ficha física';
 COMMENT ON COLUMN ideas.created_at IS 'Momento do cadastro no sistema';
 ALTER TABLE ideas ADD CONSTRAINT ck_ideas_status CHECK (
-    status IN ('pending','in_review','approved','rejected','cancelled','deleted')
+    status IN ('pending','in_review','approved','rejected','deleted')
 ), ADD CONSTRAINT ck_ideas_status_reason CHECK (
     (status_reason IS NULL AND status <> 'rejected')
-    OR (status_reason IS NOT NULL AND status IN ('rejected','cancelled','deleted')
+    OR (status_reason IS NOT NULL AND status IN ('rejected','deleted')
         AND char_length(status_reason) <= 500
         AND replace(status_reason, chr(160), ' ') ~ '[^[:space:]]')
 );
-COMMENT ON COLUMN ideas.status_reason IS 'Justificativa da decisão atual. Retiradas antigas podem não ter motivo.';
+COMMENT ON COLUMN ideas.status_reason IS 'Justificativa da decisão atual. Exclusões antigas podem não ter motivo.';
 
 CREATE TABLE idea_status_history (
     uid UUID PRIMARY KEY DEFAULT gen_random_uuid(),

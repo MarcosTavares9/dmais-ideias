@@ -1,6 +1,6 @@
 import type { PoolClient } from "pg";
 import { pool } from "../database/pool.js";
-import { toIdea, type CreateIdeaInput, type Idea, type IdeaFilters, type IdeaRow, type IdeaStatus } from "../models/idea.model.js";
+import { toIdea, type CreateIdeaInput, type Idea, type IdeaFilters, type IdeaRow, type IdeaStatus, type HistoricalStatus } from "../models/idea.model.js";
 
 const COLUMNS = `uid, idea_number, status, status_reason, updated_at, author_re, improvement_area,
   current_process, proposed_improvement, expected_benefit, idea_date, created_at`;
@@ -37,7 +37,7 @@ async function findActiveDuplicates(
 ): Promise<Idea[]> {
   const { rows } = await client.query<IdeaRow>(
     `SELECT ${COLUMNS} FROM ideas
-     WHERE ${AUTHOR_KEY_SQL} = $1 AND idea_date = $2 AND status NOT IN ('cancelled', 'deleted')
+     WHERE ${AUTHOR_KEY_SQL} = $1 AND idea_date = $2 AND status <> 'deleted'
        AND ($3::uuid IS NULL OR uid <> $3::uuid)
      ORDER BY idea_number DESC`,
     [authorKey(authorRe), ideaDate, excludeUid ?? null],
@@ -84,7 +84,7 @@ export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
     params.push(value);
     conditions.push(condition.replace("?", `$${params.length}`));
   };
-  if (filters.status === "active") conditions.push("status NOT IN ('cancelled', 'deleted')");
+  if (filters.status === "active") conditions.push("status <> 'deleted'");
   else if (filters.status !== "all") add("status = ?", filters.status);
   // Busca por trecho no original ou por RE completo com preenchimento diferente.
   if (filters.authorRe !== undefined && filters.authorMatch === "exact") {
@@ -106,8 +106,8 @@ export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
 }
 
 interface HistoryRow {
-  previousStatus: IdeaStatus | null;
-  newStatus: IdeaStatus;
+  previousStatus: HistoricalStatus | null;
+  newStatus: HistoricalStatus;
   reason: string | null;
   recordedAt: string;
   initialSnapshot: boolean;
@@ -204,7 +204,7 @@ export type RestoreResult =
   | { outcome: "duplicate"; existing: Idea[] }
   | { outcome: "missing" };
 
-// Volta uma ideia cancelada ou excluída para ativa. Se já existir outra ficha ativa
+// Volta uma ideia excluída para pendente. Se já existir outra ficha ativa
 // do mesmo autor e data, pede confirmação, como no cadastro.
 export async function restoreIdea(uid: string, confirmExistingUid?: string): Promise<RestoreResult> {
   const client = await pool.connect();
@@ -234,7 +234,7 @@ export async function restoreIdea(uid: string, confirmExistingUid?: string): Pro
       return { outcome: "restored", idea: toIdea(row) };
     }
 
-    if (row.status !== "cancelled" && row.status !== "deleted") {
+    if (row.status !== "deleted") {
       await client.query("ROLLBACK");
       return { outcome: "invalid" };
     }
@@ -283,7 +283,7 @@ function monthlyRanking(approvedOnly: boolean) {
   return pool.query<{ authorRe: string; total: number }>(
     `SELECT ${AUTHOR_KEY_SQL} AS "authorRe", count(*)::int AS total
        FROM ideas
-      WHERE status NOT IN ('cancelled', 'deleted') AND (NOT $2::boolean OR status = 'approved')
+      WHERE status <> 'deleted' AND (NOT $2::boolean OR status = 'approved')
         AND idea_date BETWEEN date_trunc('month', current_date)::date AND current_date
       GROUP BY 1 ORDER BY total DESC, 1 LIMIT $1`,
     [SUMMARY_TOP_AUTHORS, approvedOnly],
@@ -306,10 +306,10 @@ export async function getSummary(): Promise<IdeaSummary> {
                 'approved', count(*) FILTER (WHERE status = 'approved'),
                 'rejected', count(*) FILTER (WHERE status = 'rejected')
               ) AS counts,
-              count(*) FILTER (WHERE status NOT IN ('cancelled', 'deleted'))::int AS total,
-              count(*) FILTER (WHERE status NOT IN ('cancelled', 'deleted')
+              count(*) FILTER (WHERE status <> 'deleted')::int AS total,
+              count(*) FILTER (WHERE status <> 'deleted'
                                AND idea_date BETWEEN date_trunc('week', current_date)::date AND current_date)::int AS this_week,
-              count(*) FILTER (WHERE status NOT IN ('cancelled', 'deleted')
+              count(*) FILTER (WHERE status <> 'deleted'
                                AND idea_date BETWEEN date_trunc('month', current_date)::date AND current_date)::int AS this_month
        FROM ideas WHERE idea_date <= current_date`,
     ),
@@ -317,7 +317,7 @@ export async function getSummary(): Promise<IdeaSummary> {
       `SELECT s.start, count(i.uid)::int AS total
        FROM (SELECT date_trunc('week', current_date)::date - 7 * g AS start
              FROM generate_series(0, $1::int - 1) AS g) AS s
-       LEFT JOIN ideas i ON i.status NOT IN ('cancelled', 'deleted') AND i.idea_date <= current_date
+       LEFT JOIN ideas i ON i.status <> 'deleted' AND i.idea_date <= current_date
                         AND i.idea_date >= s.start AND i.idea_date < s.start + 7
        GROUP BY s.start ORDER BY s.start`,
       [SUMMARY_WEEKS],
@@ -326,7 +326,7 @@ export async function getSummary(): Promise<IdeaSummary> {
       `SELECT s.start, count(i.uid)::int AS total
        FROM (SELECT (date_trunc('month', current_date) - make_interval(months => g))::date AS start
              FROM generate_series(0, $1::int - 1) AS g) AS s
-       LEFT JOIN ideas i ON i.status NOT IN ('cancelled', 'deleted') AND i.idea_date <= current_date
+       LEFT JOIN ideas i ON i.status <> 'deleted' AND i.idea_date <= current_date
                         AND i.idea_date >= s.start
                         AND i.idea_date < (s.start + interval '1 month')::date
        GROUP BY s.start ORDER BY s.start`,

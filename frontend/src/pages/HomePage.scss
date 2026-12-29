@@ -7,12 +7,14 @@
     @apply space-y-3;
   }
 
+  .card { @apply sm:p-6; }
+
   // Cartões de números: no celular ficam os três lado a lado, menores e sem rolagem.
   &__stats {
-    @apply grid grid-cols-3 gap-2 sm:gap-4;
+    @apply grid grid-cols-3 gap-2 sm:gap-6;
 
     > * {
-      @apply px-3 py-3 text-center sm:p-5 sm:text-left;
+      @apply px-3 py-3 text-center sm:p-6 sm:text-left;
     }
   }
 
@@ -46,67 +48,8 @@
     @apply mt-3 text-xs text-steel-600;
   }
 
-  // Ranking.
-  &__subtitle {
-    @apply text-xs text-steel-600;
-  }
-
   &__empty {
     @apply mt-4 text-sm text-steel-600;
-  }
-
-  &__rank-list {
-    @apply mt-4 space-y-3;
-  }
-
-  &__rank-row {
-    @apply flex items-center justify-between text-sm;
-  }
-
-  &__rank-name {
-    @apply font-semibold text-navy-900;
-  }
-
-  &__rank-link {
-    @apply text-brand-600 hover:underline;
-  }
-
-  &__rank-track {
-    @apply mt-1 h-2 rounded-full bg-steel-100;
-  }
-
-  &__rank-fill {
-    @apply h-2 rounded-full bg-brand-600;
-  }
-
-  // Ideias desta semana.
-  &__week-head {
-    @apply flex items-baseline justify-between;
-  }
-
-  &__week-all {
-    @apply text-sm text-brand-600 hover:underline;
-  }
-
-  &__week-list {
-    @apply mt-3 divide-y divide-steel-100;
-  }
-
-  &__week-item {
-    @apply block py-2 hover:bg-steel-50 sm:py-2.5;
-  }
-
-  // No celular mostra só as 3 primeiras (o "Ver todas" leva ao resto).
-  &__week-extra {
-    @apply hidden sm:list-item;
-  }
-
-  &__week-title {
-    @apply truncate text-sm font-semibold text-navy-900;
-  }
-
-  &__week-meta {
-    @apply text-xs text-steel-600;
   }
 }
 

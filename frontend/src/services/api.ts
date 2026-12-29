@@ -12,19 +12,24 @@ export interface CreateIdeaInput {
 
 export const REVIEW_STATUSES = ["pending", "in_review", "approved", "rejected"] as const;
 export type ReviewStatus = typeof REVIEW_STATUSES[number];
-export type IdeaStatus = ReviewStatus | "cancelled" | "deleted";
+export type IdeaStatus = ReviewStatus | "deleted";
+export type HistoricalStatus = IdeaStatus | "cancelled";
 export type StatusFilter = IdeaStatus | "active";
 
 export interface StatusEvent {
-  previousStatus: IdeaStatus | null;
-  newStatus: IdeaStatus;
+  previousStatus: HistoricalStatus | null;
+  newStatus: HistoricalStatus;
   reason: string | null;
   recordedAt: string;
   initialSnapshot: boolean;
 }
 
 function isStatus(value: unknown): value is IdeaStatus {
-  return value === "cancelled" || value === "deleted" || REVIEW_STATUSES.some((status) => status === value);
+  return value === "deleted" || REVIEW_STATUSES.some((status) => status === value);
+}
+
+function isHistoricalStatus(value: unknown): value is HistoricalStatus {
+  return value === "cancelled" || isStatus(value);
 }
 
 export function isIdeaUid(value: unknown): value is string {
@@ -189,7 +194,7 @@ function isIdea(value: unknown): value is Idea {
     Number.isInteger(value.ideaNumber) &&
     isStatus(value.status) &&
     (value.history === undefined || (Array.isArray(value.history) && value.history.every((event) =>
-      isRecord(event) && isStatus(event.newStatus) && (event.previousStatus === null || isStatus(event.previousStatus))
+      isRecord(event) && isHistoricalStatus(event.newStatus) && (event.previousStatus === null || isHistoricalStatus(event.previousStatus))
       && typeof event.recordedAt === "string" && typeof event.initialSnapshot === "boolean"
       && (event.reason === null || typeof event.reason === "string")))) &&
     (value.statusReason === null || typeof value.statusReason === "string") &&
@@ -269,11 +274,7 @@ export async function updateIdea(
   return requestIdea(ideaPath(uid), { method: "PUT", body: input, signal, confirmExistingUid });
 }
 
-export async function cancelIdea(uid: string, reason: string, signal?: AbortSignal): Promise<Idea> {
-  return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "cancelled", reason }, signal });
-}
-
-// Volta uma ideia cancelada ou excluída para ativa. Pode lançar DuplicateIdeaError.
+// Volta uma ideia excluída para pendente. Pode lançar DuplicateIdeaError.
 export async function restoreIdea(
   uid: string,
   signal?: AbortSignal,

@@ -1,8 +1,8 @@
-# D+Ideias — Cadastro de ideias de melhoria
+# D+Ideias | Cadastro de ideias de melhoria
 
 MVP web que substitui a planilha da Gestão da Qualidade no programa **D+Ideias**. O operador digita as fichas de papel já preenchidas. Cada ideia recebe um **número único e sequencial** ("Ideia 1", "Ideia 2"...).
 
-A tela inicial mostra indicadores, ranking e gráficos por semana, mês e ano. A distribuição por situação e a taxa de aprovação ajudam a acompanhar a avaliação das fichas. Na lista, o operador pode filtrar, ordenar, paginar e abrir os detalhes de cada ideia. O cadastro e a edição usam o mesmo formulário. Cancelar ou excluir exige um motivo e permite restauração. O sistema pede confirmação antes de registrar outra ficha do mesmo autor na mesma data.
+A tela inicial mostra indicadores, ranking e gráficos por semana, mês e ano. A distribuição por situação e a taxa de aprovação ajudam a acompanhar a avaliação das fichas. Na lista, o operador pode filtrar, ordenar, paginar e abrir os detalhes de cada ideia. O cadastro e a edição usam o mesmo formulário. Reprovar e excluir exigem motivo. É possível reabrir a análise ou restaurar uma ficha excluída. O sistema pede confirmação antes de registrar outra ficha do mesmo autor na mesma data.
 
 ## Tecnologias
 
@@ -13,7 +13,7 @@ A tela inicial mostra indicadores, ranking e gráficos por semana, mês e ano. A
 | Frontend | React 19, TypeScript, Vite, Tailwind CSS 4 com SCSS (estilos por componente e página), React Router |
 | Testes | Vitest |
 
-Arquitetura **MVC**: no backend, `routes → controllers → services → repositories` (+ `validators` e `models`); no frontend, as páginas e componentes React são a View.
+O projeto separa a interface React da API REST. Na organização MVC, React compõe a **View**, os controllers recebem as requisições e a camada de **Model** reúne os tipos, as regras dos serviços e o acesso ao PostgreSQL pelos repositórios.
 
 ## Entregáveis do teste
 
@@ -26,38 +26,72 @@ Arquitetura **MVC**: no backend, `routes → controllers → services → reposi
 
 ## Como executar
 
-**Pré-requisitos:** Node.js 22.12 ou superior e PostgreSQL 18 (versões anteriores a partir da 13 devem servir, pois só usam `gen_random_uuid()` e colunas `IDENTITY`, mas só foi testado na 18).
+Use **Node.js 22.12 ou superior**, npm 10 ou superior, PostgreSQL 18 e o cliente `psql`. A instalação foi verificada no Linux com Node.js 22.23.5 e npm 10.9.9. Inicie os comandos de cada seção na raiz do repositório.
 
 ### 1. Banco de dados
 
-Crie um usuário e um banco (ajuste os nomes e a senha; use um superusuário do Postgres):
+Se você já tem uma base do D+Ideias, veja [Atualização de base existente](#atualização-de-base-existente). Para uma instalação nova, crie um usuário e um banco vazios. No Linux, execute os comandos abaixo com acesso administrativo ao PostgreSQL. O primeiro pede uma senha para o usuário `ideias`.
 
 ```bash
-sudo -u postgres psql -c "CREATE ROLE ideias LOGIN PASSWORD 'escolha-uma-senha';"
-sudo -u postgres psql -c "CREATE DATABASE ideias_db OWNER ideias;"
+sudo -u postgres createuser --pwprompt ideias
+sudo -u postgres createdb --owner=ideias ideias_db
 ```
 
-Crie a tabela (e, se quiser, 4 ideias fictícias). Rode **uma vez**, em banco vazio:
+Crie as duas tabelas, os índices e o gatilho de histórico. Execute uma vez. Se a tabela já existir, a transação falhará e preservará os dados existentes.
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/schema.sql
+```
+
+#### Dados de demonstração opcionais
+
+Você pode iniciar com a base vazia ou escolher **uma** das cargas. Para conferir apenas cadastro e listagem, o exemplo mínimo insere quatro fichas quando a tabela está vazia.
+
+```bash
 psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/seed.sql
 ```
 
-O `schema.sql` roda em uma transação e **falha, sem apagar nada**, se a tabela já existir. O `seed.sql` só insere se a tabela estiver vazia.
+Para testar os gráficos com dois anos de dados, use a carga completa no lugar de `seed.sql`. Após criar o schema em um banco vazio, execute uma única vez, na raiz do projeto.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db \
+  -f database/seed-demo-2025.sql \
+  -f database/seed-demo-2026-jan-jul.sql \
+  -f database/seed-demo.sql
+```
+
+Resultado esperado da carga completa em banco vazio
+
+| Período da ficha | Aprovadas | Reprovadas | Pendentes | Total |
+|---|---:|---:|---:|---:|
+| 2025 | 13 | 7 | 0 | 20 |
+| Janeiro a novembro de 2026 | 44 | 18 | 0 | 62 |
+| Dezembro de 2026 | 0 | 0 | 10 | 10 |
+| **Total** | **57** | **25** | **10** | **92** |
+
+Cada reprovação tem justificativa. Os três scripts `seed-demo*` adicionam linhas a cada execução. As datas são fixas. Se o ano atual for posterior a 2026, vá a **Por ano** e selecione 2025 ou 2026 para ver a distribuição. Confira a carga diretamente no banco com o comando abaixo.
+
+```bash
+psql -h localhost -U ideias -d ideias_db -c "SELECT status, count(*) FROM ideas GROUP BY status ORDER BY status"
+```
 
 ### 2. Backend (API em `http://localhost:3000`)
 
 ```bash
 cd backend
-cp .env.example .env     # edite DATABASE_URL com o usuário, a senha e o banco criados
+cp .env.example .env
 npm ci
-npm run dev
 ```
 
-Confira: `curl http://localhost:3000/health` deve responder `{"status":"ok","database":"ok"}`.
+Em `backend/.env`, substitua a URL de exemplo pela conexão com o banco criado acima. Troque `SUA_SENHA` pela senha do usuário, codificando caracteres reservados da URL. Mantenha o arquivo local fora do Git.
 
-Variáveis (`backend/.env`): `DATABASE_URL` (obrigatória), `PORT` (3000), `HOST` (`127.0.0.1`: só a própria máquina; a API não tem autenticação), `DB_POOL_MAX`, `DB_CONNECTION_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`. Produção local: `npm run build && npm start`.
+```dotenv
+DATABASE_URL=postgresql://ideias:SUA_SENHA@127.0.0.1:5432/ideias_db
+```
+
+No mesmo terminal, execute `npm run dev` e mantenha a API ativa. Em outro terminal, verifique a conexão com `curl http://127.0.0.1:3000/health`. A resposta esperada é `{"status":"ok","database":"ok"}`.
+
+O arquivo [backend/.env.example](backend/.env.example) lista os valores padrão de `HOST`, `PORT`, tamanho do pool e tempos limite. Mantenha o host local para a demonstração. Para executar a versão compilada, use `npm run build && npm start` em `backend/` com a porta livre.
 
 ### 3. Frontend (`http://localhost:5173`)
 
@@ -71,12 +105,23 @@ npm run dev
 
 O Vite encaminha as chamadas JSON de `/ideas` e `/health` para a API (`http://127.0.0.1:3000`; mude com a variável `DMAIS_BACKEND_URL`). Por isso o backend **não usa CORS** nem o prefixo `/api`.
 
-### 4. Testes
+### 4. Conferência rápida
+
+1. Abra [a aplicação](http://localhost:5173) e clique em **Nova ideia**. Preencha o RE, os quatro textos e uma data até hoje. Salve e confira o número atribuído.
+2. Em **Ideias**, escolha o ano da ficha ou **Todos** no campo de ano. Busque pelo RE e abra a ficha para conferir os seis campos.
+3. Tente cadastrar outra ficha do mesmo RE na mesma data. O aviso permite voltar sem inserir outra linha.
+4. No detalhe, inicie a análise e registre uma decisão. Confira o evento no histórico. A reprovação exige motivo.
+
+### 5. Verificação técnica
 
 ```bash
 # Na raiz do projeto, após instalar as dependências dos dois pacotes
+npm --prefix backend run typecheck
+npm --prefix frontend run typecheck
 npm --prefix backend test    # 70 testes de validação
 npm --prefix frontend test   # 32 testes de formatação, períodos, ordenação e paginação
+npm --prefix backend run build
+npm --prefix frontend run build
 ```
 
 ## Banco de dados
@@ -94,14 +139,27 @@ O [DER](docs/der.png) relaciona cada ficha em `ideas` aos seus eventos em `idea_
 | `expected_benefit` | text | Qual é o benefício |
 | `idea_date` | date | **Data da ficha** (a que está no papel) |
 | `created_at` / `updated_at` | timestamptz | Quando foi digitada e quando foi alterada |
-| `status` | text | `pending`, `in_review`, `approved`, `rejected`, `cancelled` ou `deleted` |
-| `status_reason` | text | Justificativa obrigatória na reprovação, no cancelamento e na exclusão. Retiradas antigas podem estar sem motivo. |
+| `status` | text | `pending`, `in_review`, `approved`, `rejected` ou `deleted` |
+| `status_reason` | text | Justificativa obrigatória na reprovação e na exclusão. Retiradas antigas podem estar sem motivo. |
 
-Decisões:
-- O número vem de uma **identidade do banco**, não de `MAX(id)+1`, então não duplica em cadastros simultâneos. Falhas podem deixar lacunas na numeração; é normal.
-- `idea_date` é separada de `created_at`, pois as fichas são recolhidas todo mês.
-- **Restrições `CHECK`** impedem texto em branco (inclusive espaço não separável), RE com letras e datas infinitas, mesmo em inserções diretas no banco.
-- Cancelar e excluir **não apagam a linha**: mudam o `status`, preservando o histórico.
+O banco gera `uid` para as URLs e `idea_number` para a numeração exibida. Cadastros simultâneos recebem números distintos. Uma transação que falha pode deixar lacunas. A exclusão lógica preserva a ficha e o número.
+
+A data no papel (`idea_date`) orienta os filtros e indicadores. A data de digitação (`created_at`) pode ser posterior. As restrições do banco impedem RE com letras, textos obrigatórios em branco e datas infinitas. A API verifica também limites de tamanho, datas futuras e transições de situação.
+
+### Histórico de situações
+
+O gatilho `log_idea_status` registra a inserção e cada mudança de situação na mesma transação da ficha. Uma edição apenas de texto mantém o histórico de situações inalterado.
+
+| Coluna em `idea_status_history` | Uso |
+|---|---|
+| `uid` | UUID do evento |
+| `idea_uid` | Chave estrangeira para `ideas.uid` |
+| `previous_status`, `new_status` | Situações anterior e nova. A primeira pode ser nula |
+| `reason` | Motivo registrado no evento, quando houver |
+| `recorded_at` | Instante do registro |
+| `initial_snapshot` | Identifica o estado inicial importado de uma base anterior ao histórico |
+
+Na carga completa, fichas decididas já entram com a situação final. O histórico registra a carga sem simular etapas anteriores. A API exige motivo para excluir. O banco aceita exclusões antigas sem motivo.
 
 ## Avaliação das fichas
 
@@ -112,19 +170,46 @@ Uma ficha nasce pendente. No detalhe, use **Iniciar análise** para liberar a de
 | Iniciar ou reabrir análise | Pendente, aprovada ou reprovada | `{"status":"in_review"}` |
 | Aprovar | Em análise | `{"status":"approved"}` |
 | Reprovar | Em análise | `{"status":"rejected","reason":"Custo superior ao orçamento"}` |
-| Cancelar | Pendente ou em análise | `{"status":"cancelled","reason":"Desistência do autor"}` |
 | Excluir com DELETE | Pendente ou em análise | `{"reason":"Cadastro duplicado"}` |
-| Restaurar como pendente | Cancelada ou excluída | `{"status":"pending"}` |
+| Restaurar como pendente | Excluída | `{"status":"pending"}` |
 
 A edição de uma ficha decidida exige reabrir a análise. O histórico preserva as decisões e os motivos, inclusive após a reabertura. O banco grava cada evento na mesma transação da alteração. Sem autenticação, o histórico registra o que mudou e quando, sem identificar o operador.
 
-**Indicadores.** O painel considera as fichas do programa até hoje pela data da ficha. A rosca e a tabela cobrem todos os anos e excluem canceladas e excluídas. A taxa é o número de aprovadas dividido pela soma de aprovadas e reprovadas, considerando a situação atual. Sem decisões, aparece um traço. O ranking permite alternar entre participação e aprovação por período. Clique na situação ou na quantidade do ranking para abrir a lista filtrada.
+### Painel e lista
 
-**Atualização de uma base existente com UID, número gravado e status_reason.** Faça backup e aplique uma vez `psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/migrations/004-avaliacao.sql`. A migração transforma ativas em pendentes e registra a situação inicial das fichas existentes, sem inventar datas de decisões antigas. Atualize a API e o frontend juntos. Em banco novo use apenas o schema e os dados opcionais do passo 1.
+| Área | Como interpretar |
+|---|---|
+| Programa e situação das ideias | Ano atual até hoje. Em **Por ano**, clique numa barra para selecionar outro ano. Os totais, a taxa e os links mantêm esse ano ao detalhar meses ou semanas |
+| Semana e mês | Até hoje no ano corrente. Nos anos anteriores, até 31 de dezembro, com início da semana na segunda-feira e limite no começo do ano |
+| Taxa de aprovação | Aprovadas divididas pela soma de aprovadas e reprovadas. Sem decisões, aparece um traço |
+| Ranking | Participações ou aprovações. Começa no mês, mostra o histórico na visão geral por ano e acompanha o período detalhado |
+| Lista | Abre no ano mais recente com fichas. **Todos** em situação seleciona as quatro situações do programa. **Excluídas** é independente e começa desmarcada |
+
+No gráfico **Por mês**, a primeira e a última semana respeitam os limites do mês e a data de hoje. O detalhe, o ranking e os links de cada barra usam o mesmo intervalo inclusivo. Por exemplo, a última barra de novembro de 2026 cobre apenas 30/11. A primeira de dezembro cobre 01/12 a 06/12. Na visão **Por semana**, uma semana pode atravessar dois meses.
+
+Os indicadores usam a situação atual e a data da ficha, excluindo fichas apagadas logicamente. Clique em uma situação ou na quantidade do ranking para abrir a lista filtrada.
+
+### Atualização de base existente
+
+Faça backup antes de alterar uma instalação antiga. Verifique as colunas e restrições com `psql -h localhost -U ideias -d ideias_db -c '\d ideas'`. Aplique somente as migrações pendentes, em ordem, e use versões compatíveis da API e da interface.
+
+| Estado da base | Ação |
+|---|---|
+| UID, número gravado, `status_reason` e situação `active`, sem histórico | Aplicar 004 e depois 005 |
+| Histórico existente e restrição de situação ainda aceita `cancelled` | Aplicar apenas 005 |
+| Schema atual com cinco situações e histórico | Nenhuma das duas |
+
+```bash
+# Execute apenas as linhas indicadas para a sua versão
+psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/migrations/004-avaliacao.sql
+psql -X -v ON_ERROR_STOP=1 -h localhost -U ideias -d ideias_db -f database/migrations/005-reclassificar-canceladas.sql
+```
+
+A 004 transforma fichas ativas em pendentes e registra a situação inicial. A 005 reclassifica canceladas como reprovadas, preserva o motivo existente e indica quando ele faltava. Eventos antigos de cancelamento continuam visíveis. O tipo `HistoricalStatus` permite ler `cancelled` no histórico em ambos os pacotes. Esse valor não é aceito como nova situação da ficha. Em instalações novas, o schema já contém essas mudanças.
 
 ## API
 
-JSON em `camelCase`, rotas na raiz.
+As rotas ficam na raiz. Envie os corpos em JSON com campos em `camelCase` e o cabeçalho `Content-Type: application/json`.
 
 | Método e rota | Função |
 |---|---|
@@ -145,7 +230,7 @@ Corpo de `POST` e `PUT`: `authorRe`, `improvementArea`, `currentProcess`, `propo
 curl 'http://localhost:3000/ideas?authorRe=000542&ideaDate=2026-12-10'
 ```
 
-O filtro `status` aceita as seis situações, `active` (todas no programa) e `all` (inclui retiradas). A lista abre nas fichas do programa do **ano mais recente com fichas** do banco. O botão **Limpar** remove os filtros, volta ao ano mais recente e mantém a aba de situação. O seletor de ano usa `years` do resumo, que inclui todas as situações. Ao selecionar um ano, o frontend combina seus limites com o período informado e envia `dateFrom` e `dateTo` inclusivos. A busca por RE também encontra o número completo com ou sem zeros à esquerda.
+O filtro `status` aceita as cinco situações, `active` (padrão da API, sem excluídas) e `all` (inclui excluídas). A interface consulta `status=all` para calcular as contagens e aplica a seleção de situações no navegador. **Limpar** restaura Todos e o ano mais recente. O seletor de ano usa `years` do resumo, que inclui todas as situações. Ao selecionar um ano, o frontend combina seus limites com o período informado e envia `dateFrom` e `dateTo` inclusivos. A busca por RE também encontra o número completo com ou sem zeros à esquerda.
 
 Ao clicar na quantidade de ideias no ranking, a lista mostra as fichas daquele autor no período indicado. O ranking geral abrange o histórico até hoje. O campo **RE do autor (exato)** volta à busca por trecho quando o operador edita o RE.
 
@@ -166,22 +251,38 @@ backend/src/
   config/  database/                                 ambiente e pool do PostgreSQL
 frontend/src/
   pages/        painel, listagem, detalhes, página não encontrada
-  components/   formulário, aviso de duplicidade, janela, etiquetas
+  components/   formulário, diálogos, gráficos, ranking, filtros, tabela e histórico
   services/     cliente tipado da API
-  lib/          formatação de datas e textos
+  lib/          datas, períodos, ranking, formatação, ordenação e paginação
 database/       schema.sql, seed.sql, seed-demo.sql, seed-demo-2025.sql, seed-demo-2026-jan-jul.sql, migrate-ideas-uid.sql, migrations/
 docs/           DER
 ```
 
+### TypeScript, componentes e estilos
+
+Os dois pacotes usam TypeScript com `strict` e `noUncheckedIndexedAccess`. A interface usa `.tsx` para JSX e `.ts` para funções e comunicação com a API.
+
+| Área | Responsabilidades |
+|---|---|
+| Painel | [dashboard.ts](frontend/src/lib/dashboard.ts) define os intervalos e as séries com [periods.ts](frontend/src/lib/periods.ts). `BarChart`, `ReviewOverview`, `AuthorRanking` e `WeeklyIdeas` exibem gráficos, situações, ranking e fichas da semana |
+| Lista | `StatusFilterMenu` controla a seleção de situações. `IdeaTable` apresenta tabela e cartões de celular. `Pagination` controla a navegação e o tamanho da página |
+| Detalhe | `IdeaActions` apresenta as ações disponíveis e `IdeaActionDialog` pede confirmação ou motivo. `IdeaHistory` apresenta os eventos com `StatusBadge` |
+| Cadastro e edição | `IdeaFormModal` reutiliza `IdeaForm` nos dois fluxos. `DuplicateDialog` apresenta as fichas já existentes |
+
+Os estilos de páginas e componentes ficam em arquivos Sass com sintaxe SCSS. [index.css](frontend/src/index.css) concentra a entrada do Tailwind, a paleta e as regras globais. No JSX, o gráfico e o ranking calculam a altura e a largura das barras a partir dos dados.
+
 ## Premissas e limitações
 
-- **Sem autenticação** (fora do escopo do enunciado). Qualquer pessoa com acesso à API pode editar, cancelar e excluir. O `uid` dificulta adivinhar endereços, mas **não é controle de acesso**. Use apenas dados fictícios.
+- **Sem autenticação** (fora do escopo do enunciado). Qualquer pessoa com acesso à API pode editar, avaliar e excluir. O `uid` dificulta adivinhar endereços, mas **não é controle de acesso**. Use apenas dados fictícios.
 - **RE** aceita de 1 a 64 dígitos. A ficha conserva os zeros à esquerda. A verificação de duplicidade e o ranking ignoram esses zeros, inclusive em cadastros simultâneos.
 - **Data da ficha** pode ser até hoje no fuso `America/Sao_Paulo`. O formulário e a API bloqueiam datas futuras no cadastro e na edição. Fichas futuras preexistentes continuam disponíveis na lista para correção e ficam fora dos indicadores até a data informada.
 - **Numeração:** começa em 1. Para continuar a da planilha atual: `ALTER TABLE ideas ALTER COLUMN idea_number RESTART WITH N;`.
-- **Paginação feita no navegador** (10, 15, 25 ou 50 por página): a API devolve todas as fichas da busca, aceitável para o volume de um MVP.
-- **Sem CORS:** em desenvolvimento o proxy do Vite resolve. Para servir o build do frontend separadamente, será preciso um proxy reverso ou configurar CORS.
+- **Paginação feita no navegador** (10, 15, 25, 50, 100 ou 200 por página): a API devolve todas as fichas da busca, aceitável para o volume de um MVP.
+- **Sem CORS:** em desenvolvimento o proxy do Vite resolve. Ao hospedar o build, configure o servidor para devolver o HTML da SPA nas navegações e encaminhar os pedidos JSON à API, como em [vite.config.ts](frontend/vite.config.ts).
 - **Testes de integração com o banco** ainda não estão automatizados; a regra de ficha repetida e os filtros foram verificados manualmente em um esquema temporário do PostgreSQL.
+
+### Scripts para versões anteriores e demonstração
+
 - `database/migrations/002-numero-calculado.sql` e `003-numero-gravado.sql`: o número chegou a ser calculado por view (002) e voltou a ser coluna (003). Quem criou o banco em qualquer uma das duas versões intermediárias deve rodar a 003 (grava o número de cada ficha, sem mudar nenhum, e remove a view). Instalações novas só usam o `schema.sql`.
 - `database/migrations/001-motivo-cancelamento-exclusao.sql` serve a quem criou o banco antes do motivo de cancelamento e exclusão (adiciona a coluna `status_reason`, sem apagar dados; pode rodar de novo). Instalações novas já vêm com ela no `schema.sql`.
 - `database/seed-demo.sql` é opcional: 50 ideias fictícias (10 por mês, de agosto a dezembro de 2026) para ver o gráfico. Rode uma vez só.

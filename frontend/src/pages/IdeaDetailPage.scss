@@ -11,11 +11,7 @@
     @apply text-brand-600 underline;
   }
 
-  &__actions {
-    @apply flex flex-wrap gap-2;
-  }
-
-  // Motivo do cancelamento ou da exclusão, dentro do aviso.
+  // Motivo da reprovação ou da exclusão, dentro do aviso.
   &__reason {
     @apply mt-1 whitespace-pre-wrap break-words;
   }
@@ -47,27 +43,5 @@
   // Botão de voltar, acima do cartão: com borda e fundo para parecer clicável.
   &__back {
     @apply inline-flex items-center gap-2 self-start rounded-md border border-brand-600 bg-white px-4 py-2 text-sm font-semibold text-brand-600 hover:bg-brand-50;
-  }
-
-  // Campo do motivo, no modal.
-  &__reason-field {
-    @apply mt-4;
-  }
-
-  &__reason-counter {
-    @apply mt-1 text-xs text-steel-600;
-  }
-
-  &__modal-error {
-    @apply mt-3;
-  }
-}
-
-.idea-detail {
-  &__history-title { @apply mb-2 text-lg font-bold text-navy-900; }
-  &__history {
-    @apply divide-y divide-steel-100 text-sm;
-    li { @apply grid gap-2 py-3 sm:grid-cols-[11rem_minmax(0,1fr)]; }
-    time { @apply text-steel-600; }
   }
 }

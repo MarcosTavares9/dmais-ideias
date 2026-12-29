@@ -1,5 +1,5 @@
 export const PAGE_SIZE = 10;
-export const PAGE_SIZES = [10, 15, 25, 50] as const;
+export const PAGE_SIZES = [10, 15, 25, 50, 100, 200] as const;
 
 export interface Page<T> {
   items: T[];

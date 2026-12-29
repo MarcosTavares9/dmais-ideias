@@ -47,7 +47,6 @@ const allowedFrom: Record<Exclude<IdeaStatus, "pending">, IdeaStatus[]> = {
   in_review: ["pending", "approved", "rejected"],
   approved: ["in_review"],
   rejected: ["in_review"],
-  cancelled: ["pending", "in_review"],
   deleted: ["pending", "in_review"],
 };
 
@@ -66,7 +65,7 @@ export async function reactivateIdea(
   const result = await restoreIdea(uid, confirmExistingUid);
   switch (result.outcome) {
     case "invalid":
-      throw new HttpError(409, "Só é possível restaurar fichas canceladas ou excluídas.");
+      throw new HttpError(409, "Só é possível restaurar fichas excluídas.");
     case "restored":
       return { idea: result.idea };
     case "duplicate":

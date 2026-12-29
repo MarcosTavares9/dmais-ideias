@@ -80,7 +80,7 @@ export function parseIdeaUid(raw: unknown): string {
 
 const listFiltersSchema = z.strictObject(
   {
-    status: z.enum([...IDEA_STATUSES, "active", "all"], { error: "Status inválido. Use active, cancelled ou deleted." }).default("active"),
+    status: z.enum([...IDEA_STATUSES, "active", "all"], { error: "Status inválido. Use active, all, pending, in_review, approved, rejected ou deleted." }).default("active"),
     authorRe: authorReField.optional(),
     authorMatch: z.literal("exact", { error: "Use exact para buscar o RE completo." }).optional(),
     ideaDate: ideaDateField.optional(),
@@ -131,7 +131,7 @@ const MAX_REASON_LENGTH = 500;
 const reasonField = textField("Motivo", MAX_REASON_LENGTH);
 
 const statusChangeSchema = z.discriminatedUnion("status", [
-  z.strictObject({ status: z.enum(["cancelled", "rejected"]), reason: reasonField }),
+  z.strictObject({ status: z.literal("rejected"), reason: reasonField }),
   z.strictObject({ status: z.enum(["active", "pending", "in_review", "approved"]) }),
 ]);
 

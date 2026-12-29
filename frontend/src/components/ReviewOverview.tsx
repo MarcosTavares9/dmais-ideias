@@ -1,3 +1,4 @@
+import { formatDate } from "../lib/format";
 import { Link } from "react-router-dom";
 import type { IdeaSummary, ReviewStatus } from "../services/api";
 import { Card } from "./ui";
@@ -11,7 +12,7 @@ const ROWS: { status: ReviewStatus; label: string }[] = [
 ];
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
 
-export default function ReviewOverview({ counts, until }: { counts: IdeaSummary["counts"]; until: string }) {
+export default function ReviewOverview({ counts, from, until }: { counts: IdeaSummary["counts"]; from: string; until: string }) {
   const decided = counts.approved + counts.rejected;
   const total = decided + counts.pending + counts.in_review;
   const approval = decided ? percent.format(counts.approved / decided) : "—";
@@ -23,7 +24,7 @@ export default function ReviewOverview({ counts, until }: { counts: IdeaSummary[
   return (
     <Card className="review">
       <h2 className="review__title">Situação das ideias</h2>
-      <p className="review__caption">Todo o programa · sem canceladas e excluídas</p>
+      <p className="review__caption">{formatDate(from)} a {formatDate(until)} · sem excluídas</p>
       <div className="review__body">
         <div className="review__ring">
           <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -42,7 +43,7 @@ export default function ReviewOverview({ counts, until }: { counts: IdeaSummary[
             {portions.map(({ status, label, count, share }) => (
               <tr key={status}>
                 <th scope="row">
-                  <Link to={`/ideas?status=${status}&dateTo=${until}`}>
+                  <Link to={`/ideas?status=${status}&dateFrom=${from}&dateTo=${until}`}>
                     <span className={`review__${status}`} />{label}
                   </Link>
                 </th>

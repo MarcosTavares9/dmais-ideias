@@ -1,0 +1,32 @@
+@reference "../index.css";
+
+.home {
+  // Ranking.
+  &__subtitle {
+    @apply text-xs text-steel-600;
+  }
+
+  &__rank-list {
+    @apply mt-4 space-y-3;
+  }
+
+  &__rank-row {
+    @apply flex items-center justify-between text-sm;
+  }
+
+  &__rank-name {
+    @apply font-semibold text-navy-900;
+  }
+
+  &__rank-link {
+    @apply text-brand-600 hover:underline;
+  }
+
+  &__rank-track {
+    @apply mt-1 h-2 rounded-full bg-steel-100;
+  }
+
+  &__rank-fill {
+    @apply h-2 rounded-full bg-brand-600;
+  }
+}

@@ -1,0 +1,85 @@
+@reference "../index.css";
+
+.idea-list {
+  // Tabela: computador e tablet.
+  &__table-wrap {
+    @apply hidden overflow-hidden rounded-xl border border-steel-100 bg-white shadow-sm md:block;
+  }
+
+  &__table {
+    @apply w-full text-left text-sm;
+  }
+
+  &__thead {
+    @apply bg-steel-50 text-xs uppercase tracking-wide text-steel-600;
+  }
+
+  &__th {
+    @apply px-4 py-3;
+  }
+
+  &__sort-button {
+    @apply inline-flex items-center gap-1 font-semibold uppercase tracking-wide hover:text-navy-900;
+  }
+
+  &__sort-icon {
+    @apply text-steel-400;
+
+    &--active {
+      @apply text-brand-600;
+    }
+  }
+
+  &__tbody {
+    @apply divide-y divide-steel-100;
+  }
+
+  &__row {
+    @apply hover:bg-brand-50;
+  }
+
+  &__cell {
+    @apply px-4 py-3;
+
+    &--nowrap {
+      @apply whitespace-nowrap;
+    }
+
+    &--number {
+      @apply whitespace-nowrap font-semibold text-navy-900;
+    }
+
+    &--actions {
+      @apply text-right;
+    }
+  }
+
+  &__view-link {
+    @apply rounded-md border border-steel-200 px-3 py-1 text-xs font-semibold hover:bg-white;
+  }
+
+  // Cartões: celular.
+  &__cards {
+    @apply space-y-3 md:hidden;
+  }
+
+  &__card {
+    @apply block rounded-xl border border-steel-100 bg-white p-4 shadow-sm active:bg-brand-50;
+  }
+
+  &__card-head {
+    @apply flex items-center justify-between gap-2;
+  }
+
+  &__card-number {
+    @apply font-bold text-navy-900;
+  }
+
+  &__card-summary {
+    @apply mt-1 text-sm text-steel-800;
+  }
+
+  &__card-meta {
+    @apply mt-2 text-xs text-steel-600;
+  }
+}

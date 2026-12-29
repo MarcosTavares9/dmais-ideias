@@ -1,0 +1,35 @@
+@reference "../index.css";
+
+// Paginação (abaixo da tabela ou dos cartões).
+.pagination {
+  @apply flex flex-wrap items-center justify-between gap-3;
+
+  &__info {
+    @apply text-sm text-steel-600;
+  }
+
+  &__buttons {
+    @apply flex flex-wrap items-center gap-3;
+  }
+
+  // Números de página: « ‹ 1 2 3 › »
+  &__pages {
+    @apply flex items-center gap-1;
+
+    button {
+      @apply h-9 min-w-9 rounded-md border border-steel-200 bg-white px-2 text-sm font-semibold text-navy-900 hover:bg-steel-100 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white;
+    }
+
+    .is-current {
+      @apply border-brand-600 bg-brand-600 text-white hover:bg-brand-600;
+    }
+  }
+
+  &__size {
+    @apply flex items-center gap-2 text-sm text-steel-600;
+
+    select {
+      @apply rounded-md border border-steel-200 bg-white px-2 py-1.5 text-steel-900;
+    }
+  }
+}

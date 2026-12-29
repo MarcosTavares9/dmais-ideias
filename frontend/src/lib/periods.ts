@@ -38,8 +38,9 @@ const count = (dates: string[], from: string, to: string): number =>
 
 // Semanas que tocam o mês. A primeira e a última ficam cortadas nos limites do mês,
 // e só contam as ideias com data dentro do mês.
-export function weeksOfMonth(monthStart: string, dates: string[]): Bucket[] {
-  const { from, to } = monthRange(monthStart);
+export function weeksOfMonth(monthStart: string, dates: string[], until?: string): Bucket[] {
+  const { from, to: last } = monthRange(monthStart);
+  const to = until && until < last ? until : last;
   const result: Bucket[] = [];
   for (let monday = mondayOf(from); monday <= to; monday = addDays(monday, 7)) {
     const start = monday < from ? from : monday;
@@ -47,14 +48,14 @@ export function weeksOfMonth(monthStart: string, dates: string[]): Bucket[] {
     const end = sunday > to ? to : sunday;
     const [, m1, d1] = start.split("-");
     const [, m2, d2] = end.split("-");
-    result.push({ start: monday, end, label: `${d1}/${m1}–${d2}/${m2}`, total: count(dates, start, end) });
+    result.push({ start, end, label: `${d1}/${m1}–${d2}/${m2}`, total: count(dates, start, end) });
   }
   return result;
 }
 
-// Os 7 dias da semana (segunda a domingo), um por barra.
-export function daysOfWeek(weekStart: string, dates: string[]): Bucket[] {
-  return Array.from({ length: 7 }, (_, i) => {
+// Uma barra por dia. Nas bordas de um mês, a semana pode ser parcial.
+export function daysOfWeek(weekStart: string, dates: string[], end = addDays(weekStart, 6)): Bucket[] {
+  return Array.from({ length: Math.min(7, 1 + (toMs(end) - toMs(weekStart)) / DAY) }, (_, i) => {
     const day = addDays(weekStart, i);
     const label = `${WEEKDAYS[new Date(toMs(day)).getUTCDay()]} ${day.slice(8)}`;
     return { start: day, end: day, label, total: count(dates, day, day) };

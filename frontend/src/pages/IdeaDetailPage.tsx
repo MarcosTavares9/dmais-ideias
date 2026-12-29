@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import DuplicateDialog from "../components/DuplicateDialog";
-import Modal from "../components/Modal";
+import { IdeaActions, IdeaActionDialog, type Action } from "../components/IdeaActions";
+import IdeaHistory from "../components/IdeaHistory";
 import PageHeading from "../components/PageHeading";
-import StatusBadge, { statusLabel } from "../components/StatusBadge";
+import StatusBadge from "../components/StatusBadge";
 import IdeaFormModal from "../components/IdeaFormModal";
-import { Alert, Button, Card, Loading } from "../components/ui";
+import { Alert, Card, Loading } from "../components/ui";
 import { formatDate, formatDateTime } from "../lib/format";
 import {
   DuplicateIdeaError,
-  cancelIdea,
   deleteIdea,
   getIdea,
   isApiError,
@@ -21,41 +21,6 @@ import {
 } from "../services/api";
 import NotFoundPage from "./NotFoundPage";
 import "./IdeaDetailPage.scss";
-
-type Action = "in_review" | "approved" | "rejected" | "cancel" | "delete" | "restore";
-
-const ACTIONS: Record<Action, { title: string; text: string; button: string; danger: boolean }> = {
-  in_review: {
-    title: "Enviar para análise", text: "Durante a análise, você pode editar, aprovar ou reprovar a ficha. Decisões anteriores ficam no histórico.",
-    button: "Confirmar análise", danger: false,
-  },
-  approved: {
-    title: "Aprovar ideia", text: "A ideia será marcada como aprovada e entrará no ranking de aprovações.",
-    button: "Aprovar", danger: false,
-  },
-  rejected: {
-    title: "Reprovar ideia", text: "Informe por que a ideia não foi aprovada. O motivo ficará no histórico.",
-    button: "Reprovar", danger: true,
-  },
-  cancel: {
-    title: "Cancelar por desistência",
-    text: "O autor desistiu da ideia. Ela sai do programa, mas continua no histórico de canceladas e pode ser restaurada.",
-    button: "Cancelar ideia",
-    danger: true,
-  },
-  delete: {
-    title: "Excluir ficha",
-    text: "Use para duplicidade ou erro de digitação. A ficha sai do programa e fica no histórico de excluídas, de onde pode ser restaurada.",
-    button: "Excluir ficha",
-    danger: true,
-  },
-  restore: {
-    title: "Restaurar ideia",
-    text: "A ideia volta como pendente.",
-    button: "Restaurar",
-    danger: false,
-  },
-};
 
 function Field({ label, children }: { label: string; children: string }) {
   return (
@@ -81,7 +46,7 @@ export default function IdeaDetailPage() {
   const [action, setAction] = useState<Action | null>(null);
   const [duplicate, setDuplicate] = useState<DuplicateIdeaError | null>(null);
   const [editing, setEditing] = useState(false);
-  const [reason, setReason] = useState(""); // motivo digitado ao cancelar ou excluir
+  const [reason, setReason] = useState(""); // motivo digitado ao reprovar ou excluir
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -118,13 +83,11 @@ export default function IdeaDetailPage() {
     try {
       const id = uid as string;
       const updated =
-        kind === "cancel"
-          ? await cancelIdea(id, reason)
-          : kind === "delete"
-            ? await deleteIdea(id, reason)
-            : kind === "restore"
-              ? await restoreIdea(id, undefined, confirmUid)
-              : await reviewIdea(id, kind, reason);
+        kind === "delete"
+          ? await deleteIdea(id, reason)
+          : kind === "restore"
+            ? await restoreIdea(id, undefined, confirmUid)
+            : await reviewIdea(id, kind, reason);
       setIdea(updated);
       setAction(null);
       setDuplicate(null);
@@ -148,10 +111,7 @@ export default function IdeaDetailPage() {
     }
   }
 
-  const archived = idea.status === "cancelled" || idea.status === "deleted";
-  const editable = idea.status === "pending" || idea.status === "in_review";
-  const needsReason = action === "rejected" || action === "cancel" || action === "delete";
-  const reasonMissing = needsReason && reason.trim() === "";
+  const archived = idea.status === "deleted";
   const openAction = (kind: Action) => {
     setReason("");
     setActionError(null);
@@ -163,31 +123,11 @@ export default function IdeaDetailPage() {
       title={`Ficha nº ${idea.ideaNumber}`}
       description="Dados da ficha cadastrada."
       actions={
-        <div className="idea-detail__actions">
-          {idea.status === "in_review" ? (
-            <>
-              <Button variant="primary" onClick={() => openAction("approved")}>Aprovar</Button>
-              <Button onClick={() => openAction("rejected")}>Reprovar</Button>
-            </>
-          ) : !archived ? (
-            <Button variant="primary" onClick={() => openAction("in_review")}>
-              {idea.status === "pending" ? "Iniciar análise" : "Reabrir análise"}
-            </Button>
-          ) : null}
-          {editable ? (
-            <>
-              <Button onClick={() => setEditing(true)}>Editar</Button>
-              <Button onClick={() => openAction("cancel")}>Cancelar ideia</Button>
-              <Button variant="danger" onClick={() => openAction("delete")}>Excluir</Button>
-            </>
-          ) : archived ? (
-            <Button variant="primary" onClick={() => openAction("restore")}>Restaurar ideia</Button>
-          ) : null}
-        </div>
+        <IdeaActions status={idea.status} openAction={openAction} onEdit={() => setEditing(true)} />
       }
     >
       <div className="idea-detail">
-        <Link to={listUrl} className="idea-detail__back">← Voltar para a lista de ideias</Link>
+        <Link to={listUrl} className="idea-detail__back">Voltar para a lista de ideias</Link>
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {idea.status === "rejected" && (
           <Alert kind="info"><strong>Motivo da reprovação</strong>
@@ -196,9 +136,9 @@ export default function IdeaDetailPage() {
         )}
         {archived ? (
           <Alert kind="info">
-            <p>Esta ideia está {idea.status === "cancelled" ? "cancelada" : "excluída"}. Para editá-la, restaure-a primeiro.</p>
+            <p>Esta ideia está excluída. Para editá-la, restaure-a primeiro.</p>
             <p className="idea-detail__reason">
-              <strong>Motivo {idea.status === "cancelled" ? "do cancelamento" : "da exclusão"}:</strong>{" "}
+              <strong>Motivo da exclusão:</strong>{" "}
               {idea.statusReason ?? "sem motivo registrado (ficha anterior a este campo)."}
             </p>
           </Alert>
@@ -223,66 +163,13 @@ export default function IdeaDetailPage() {
             </div>
           </dl>
         </Card>
-        {idea.history && (
-          <Card>
-            <h2 className="idea-detail__history-title">Histórico de situações</h2>
-            <ol className="idea-detail__history">
-              {idea.history.map((event, index) => (
-                <li key={index}>
-                  <time dateTime={event.recordedAt}>{formatDateTime(event.recordedAt)}</time>
-                  <div>
-                    {event.previousStatus ? statusLabel(event.previousStatus) + " → "
-                      : event.initialSnapshot ? "Situação na migração · " : "Cadastro · "}
-                    <StatusBadge status={event.newStatus} />
-                    {event.reason && <p className="idea-detail__reason">{event.reason}</p>}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </Card>
-        )}
+        {idea.history && <IdeaHistory events={idea.history} />}
       </div>
 
       {action ? (
-        <Modal
-          title={ACTIONS[action].title}
-          onClose={() => !busy && setAction(null)}
-          footer={
-            <>
-              <Button onClick={() => setAction(null)} disabled={busy}>Voltar</Button>
-              <Button
-                variant={ACTIONS[action].danger ? "danger" : "primary"}
-                onClick={() => void run(action)}
-                disabled={busy || reasonMissing}
-              >
-                {busy ? "Aguarde…" : ACTIONS[action].button}
-              </Button>
-            </>
-          }
-        >
-          <p>
-            Ficha nº {idea.ideaNumber}. {ACTIONS[action].text}
-          </p>
-          {needsReason ? (
-            <div className="idea-detail__reason-field">
-              <label htmlFor="reason" className="field-label">
-                {action === "rejected" ? "Motivo da reprovação" : action === "cancel" ? "Motivo do cancelamento" : "Motivo da exclusão"} (obrigatório)
-              </label>
-              <textarea
-                id="reason"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                maxLength={500}
-                rows={3}
-                required
-                autoFocus
-                className="field-input"
-              />
-              <p className="idea-detail__reason-counter">{reason.length}/500</p>
-            </div>
-          ) : null}
-          {actionError ? <div className="idea-detail__modal-error"><Alert kind="error">{actionError}</Alert></div> : null}
-        </Modal>
+        <IdeaActionDialog ideaNumber={idea.ideaNumber} action={action} busy={busy}
+          reason={reason} setReason={setReason} actionError={actionError}
+          onClose={() => setAction(null)} onConfirm={() => void run(action)} />
       ) : null}
 
       {editing ? (

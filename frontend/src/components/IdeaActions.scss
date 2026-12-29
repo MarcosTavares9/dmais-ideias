@@ -1,0 +1,20 @@
+@reference "../index.css";
+
+.idea-detail {
+  &__actions {
+    @apply flex flex-wrap gap-2;
+  }
+
+  // Campo do motivo, no modal.
+  &__reason-field {
+    @apply mt-4;
+  }
+
+  &__reason-counter {
+    @apply mt-1 text-xs text-steel-600;
+  }
+
+  &__modal-error {
+    @apply mt-3;
+  }
+}
