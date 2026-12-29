@@ -17,8 +17,8 @@ digraph DER {
       <TR><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, DEFAULT now() (momento do cadastro)</TD></TR>
       <TR><TD ALIGN="LEFT">updated_at</TD><TD ALIGN="LEFT">TIMESTAMPTZ</TD><TD></TD><TD ALIGN="LEFT">Última alteração, nulo na criação</TD></TR>
       <TR><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NOT NULL, DEFAULT pending, CHECK de cinco situações</TD></TR>
-      <TR><TD ALIGN="LEFT">status_reason</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NULL; motivo da reprovação ou retirada (até 500)</TD></TR>
-      <TR><TD COLSPAN="4" ALIGN="LEFT" BGCOLOR="#f1f5f9"><FONT POINT-SIZE="10">Índices: idx_ideas_author_re (author_re) • idx_ideas_idea_date (idea_date DESC)</FONT></TD></TR>
+      <TR><TD ALIGN="LEFT">status_reason</TD><TD ALIGN="LEFT">TEXT</TD><TD></TD><TD ALIGN="LEFT">NULL; motivo da reprovação ou exclusão (até 500)</TD></TR>
+      <TR><TD COLSPAN="4" ALIGN="LEFT" BGCOLOR="#f1f5f9"><FONT POINT-SIZE="10">Índices: idx_ideas_author_date (RE normalizado, data, sem excluídas) • idx_ideas_idea_date (idea_date DESC)</FONT></TD></TR>
     </TABLE>>];
   history [label=<
     <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0" CELLPADDING="7" COLOR="#334155">
@@ -30,6 +30,7 @@ digraph DER {
       <TR><TD>reason</TD><TD>TEXT, opcional</TD></TR>
       <TR><TD>recorded_at</TD><TD>TIMESTAMPTZ</TD></TR>
       <TR><TD>initial_snapshot</TD><TD>BOOLEAN</TD></TR>
+      <TR><TD COLSPAN="2">idx_idea_history_date (idea_uid, recorded_at DESC)</TD></TR>
     </TABLE>>];
   ideas -> history [label=" 1 para N · histórico de situações ", arrowhead=crow, dir=both, arrowtail=tee];
 }

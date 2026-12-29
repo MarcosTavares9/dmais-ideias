@@ -27,19 +27,20 @@ export default function IdeaTable({ items, sort, sortBy, listQuery }: Props) {
                   aria-sort={sort.key === key ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
                   className="idea-list__th"
                 >
-                  <button
-                    type="button"
-                    onClick={() => sortBy(key)}
-                    className="idea-list__sort-button"
-                  >
+                  <button type="button" onClick={() => sortBy(key)} className="idea-list__sort-button">
                     {SORT_LABELS[key]}
-                    <span aria-hidden="true" className={`idea-list__sort-icon ${sort.key === key ? "idea-list__sort-icon--active" : ""}`.trim()}>
+                    <span
+                      aria-hidden="true"
+                      className={`idea-list__sort-icon ${sort.key === key ? "idea-list__sort-icon--active" : ""}`.trim()}
+                    >
                       {sort.key === key ? (sort.dir === "asc" ? "▲" : "▼") : "↕"}
                     </span>
                   </button>
                 </th>
               ))}
-              <th className="idea-list__th"><span className="sr-only">Ações</span></th>
+              <th className="idea-list__th">
+                <span className="sr-only">Ações</span>
+              </th>
             </tr>
           </thead>
           <tbody className="idea-list__tbody">
@@ -49,10 +50,13 @@ export default function IdeaTable({ items, sort, sortBy, listQuery }: Props) {
                 <td className="idea-list__cell idea-list__cell--nowrap">{formatDate(idea.ideaDate)}</td>
                 <td className="idea-list__cell idea-list__cell--nowrap">{idea.authorRe}</td>
                 <td className="idea-list__cell">{truncate(idea.improvementArea, 80)}</td>
-                <td className="idea-list__cell"><StatusBadge status={idea.status} /></td>
+                <td className="idea-list__cell">
+                  <StatusBadge status={idea.status} />
+                </td>
                 <td className="idea-list__cell idea-list__cell--actions">
                   <Link
-                    state={{ listQuery }} to={`/ideas/${idea.uid}`}
+                    state={{ listQuery }}
+                    to={`/ideas/${idea.uid}`}
                     className="idea-list__view-link"
                     aria-label={`Ver ideia número ${idea.ideaNumber}`}
                   >
@@ -69,10 +73,7 @@ export default function IdeaTable({ items, sort, sortBy, listQuery }: Props) {
       <ul className="idea-list__cards">
         {items.map((idea) => (
           <li key={idea.uid}>
-            <Link
-              state={{ listQuery }} to={`/ideas/${idea.uid}`}
-              className="idea-list__card"
-            >
+            <Link state={{ listQuery }} to={`/ideas/${idea.uid}`} className="idea-list__card">
               <div className="idea-list__card-head">
                 <span className="idea-list__card-number">Ideia nº {idea.ideaNumber}</span>
                 <StatusBadge status={idea.status} />

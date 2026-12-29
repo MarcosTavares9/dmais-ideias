@@ -22,7 +22,9 @@ export default function Pagination({ current, total, pageSize, setPage, setPageS
           Por página
           <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
             {PAGE_SIZES.map((size) => (
-              <option key={size} value={size}>{size}</option>
+              <option key={size} value={size}>
+                {size}
+              </option>
             ))}
           </select>
         </label>
@@ -31,7 +33,12 @@ export default function Pagination({ current, total, pageSize, setPage, setPageS
             <button type="button" aria-label="Primeira página" disabled={current.page === 1} onClick={() => setPage(1)}>
               «
             </button>
-            <button type="button" aria-label="Página anterior" disabled={current.page === 1} onClick={() => setPage(current.page - 1)}>
+            <button
+              type="button"
+              aria-label="Página anterior"
+              disabled={current.page === 1}
+              onClick={() => setPage(current.page - 1)}
+            >
               ‹
             </button>
             {pageWindow(current.page, current.totalPages).map((n) => (
@@ -46,10 +53,20 @@ export default function Pagination({ current, total, pageSize, setPage, setPageS
                 {n}
               </button>
             ))}
-            <button type="button" aria-label="Próxima página" disabled={current.page === current.totalPages} onClick={() => setPage(current.page + 1)}>
+            <button
+              type="button"
+              aria-label="Próxima página"
+              disabled={current.page === current.totalPages}
+              onClick={() => setPage(current.page + 1)}
+            >
               ›
             </button>
-            <button type="button" aria-label="Última página" disabled={current.page === current.totalPages} onClick={() => setPage(current.totalPages)}>
+            <button
+              type="button"
+              aria-label="Última página"
+              disabled={current.page === current.totalPages}
+              onClick={() => setPage(current.totalPages)}
+            >
               »
             </button>
           </div>

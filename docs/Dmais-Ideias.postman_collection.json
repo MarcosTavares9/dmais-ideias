@@ -1,0 +1,539 @@
+{
+  "info": {
+    "name": "D+Ideias | Demonstração local",
+    "description": "Execute em ordem em banco de demonstração. O POST cria uma ficha de teste e guarda seu UID. A coleção não confirma duplicatas automaticamente.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5173",
+      "type": "string"
+    },
+    {
+      "key": "ideaUid",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 | Verificar a conexão",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "description": "Confirma se a API consegue consultar o PostgreSQL antes de testar as fichas. O retorno saudável é `{\"status\":\"ok\",\"database\":\"ok\"}`. Se o banco estiver indisponível, a API retorna 503."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 | Listar por página",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ideas?page=1&pageSize=10&sort=ideaNumber&dir=desc",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "description": "Busca as dez fichas mais recentes pela numeração. Retorna `items`, `page`, `pageSize`, `total` e `counts`. Os contadores também consideram os resultados fora da página atual."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 | Consultar indicadores",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ideas/summary?year=2025&dateFrom=2025-01-01&dateTo=2025-12-31",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "description": "Alimenta o painel sem transferir o texto de todas as fichas. Na demonstração recém-instalada, espere 20 fichas em 2025, 13 aprovadas e 7 reprovadas. A taxa é de 65%."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 | Cadastrar uma ficha",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/ideas",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Cria uma ideia pendente e gera o número sequencial e o UUID. A coleção copia o campo `uid` da resposta para `ideaUid`. Para repetir o roteiro, troque o RE de exemplo nas chamadas 04 e 06 ou use outro dia válido.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"authorRe\": \"009731\",\n  \"improvementArea\": \"Conferência de caixas na expedição\",\n  \"currentProcess\": \"A quantidade é conferida em papel.\",\n  \"proposedImprovement\": \"Ler o código de barras de cada caixa.\",\n  \"expectedBenefit\": \"Evitar divergências na saída.\",\n  \"ideaDate\": \"2025-12-15\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+              "if (pm.response.code !== 201) { pm.execution.setNextRequest(null); }",
+              "if (pm.response.code === 201) { pm.collectionVariables.set(\"ideaUid\", pm.response.json().uid); } else { pm.collectionVariables.unset(\"ideaUid\"); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 | Abrir os detalhes",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "description": "Consulta os seis campos, a situação atual e os eventos em `history`, do mais recente para o mais antigo. Use o UID do cadastro, não o número visível da ficha."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 | Corrigir o preenchimento",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Substitui os seis campos de uma ficha pendente ou em análise. O exemplo altera o benefício. O número, o UID e os eventos de decisão são preservados.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"authorRe\": \"009731\",\n  \"improvementArea\": \"Conferência de caixas na expedição\",\n  \"currentProcess\": \"A quantidade é conferida em papel.\",\n  \"proposedImprovement\": \"Ler o código de barras de cada caixa.\",\n  \"expectedBenefit\": \"Reduzir recontagens e erros na expedição.\",\n  \"ideaDate\": \"2025-12-15\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 | Iniciar a análise",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Libera a decisão sobre a proposta. Uma aprovação ou reprovação enviada diretamente para uma pendente retorna 409.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in_review\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 | Aprovar",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Registra uma decisão favorável e inclui a ficha no ranking de aprovações. Exige uma ideia em análise.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"approved\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 | Reabrir após aprovação",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Devolve a ficha à análise para uma nova avaliação. A aprovação anterior permanece no histórico.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in_review\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 | Reprovar",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Registra a justificativa da decisão. O motivo precisa ter entre 1 e 500 caracteres. A ficha continua no programa.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"rejected\",\n  \"reason\": \"A solução já está prevista na troca do sistema de expedição.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 | Reabrir após reprovação",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Permite corrigir a ficha ou verificar uma duplicata mesmo após a decisão. O evento de reprovação conserva o motivo.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"in_review\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 | Excluir logicamente",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Retira uma ficha pendente ou em análise dos indicadores e da lista padrão. Informe o motivo no corpo JSON. O dado permanece disponível para consulta e restauração.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"reason\": \"Ficha duplicada na conferência da urna.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 | Consultar excluídas",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ideas?status=deleted&page=1&pageSize=10",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "description": "Permite localizar uma exclusão por engano. A ficha da etapa 12 deve constar na consulta."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 | Restaurar",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "description": "Retorna a ficha excluída como pendente. Se já existir outra ficha do mesmo RE na data, a API solicita confirmação.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"pending\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 | Conferir o histórico",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ideas/{{ideaUid}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "description": "Confira o retorno a pendente, os motivos anteriores e o mesmo número da ficha. Após este roteiro completo, a ficha de exemplo terá oito eventos."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "if (pm.response.code !== 200) { pm.execution.setNextRequest(null); }",
+              "pm.test(\"Mesma ficha\", function () { pm.expect(pm.response.json().uid).to.eql(pm.collectionVariables.get(\"ideaUid\")); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

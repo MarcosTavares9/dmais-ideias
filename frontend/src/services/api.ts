@@ -11,7 +11,7 @@ export interface CreateIdeaInput {
 }
 
 export const REVIEW_STATUSES = ["pending", "in_review", "approved", "rejected"] as const;
-export type ReviewStatus = typeof REVIEW_STATUSES[number];
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 export type IdeaStatus = ReviewStatus | "deleted";
 export type HistoricalStatus = IdeaStatus | "cancelled";
 export type StatusFilter = IdeaStatus | "active";
@@ -33,8 +33,9 @@ function isHistoricalStatus(value: unknown): value is HistoricalStatus {
 }
 
 export function isIdeaUid(value: unknown): value is string {
-  return typeof value === "string"
-    && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+  return (
+    typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
+  );
 }
 
 export interface Idea extends CreateIdeaInput {
@@ -78,12 +79,7 @@ export class ApiError extends Error {
   readonly status: number | undefined;
   readonly fieldErrors: FieldError[];
 
-  constructor(
-    kind: ApiErrorKind,
-    message: string,
-    status?: number,
-    fieldErrors: FieldError[] = [],
-  ) {
+  constructor(kind: ApiErrorKind, message: string, status?: number, fieldErrors: FieldError[] = []) {
     super(message);
     this.name = "ApiError";
     this.kind = kind;
@@ -96,7 +92,11 @@ export class ApiError extends Error {
 // existingIdeas traz todas as fichas ativas do mesmo autor e data (a mais recente
 // primeiro), para a pessoa conferir antes de decidir.
 export class DuplicateIdeaError extends ApiError {
-  constructor(message: string, readonly existingUid: string, readonly existingIdeas: Idea[] = []) {
+  constructor(
+    message: string,
+    readonly existingUid: string,
+    readonly existingIdeas: Idea[] = [],
+  ) {
     super("http", message, 409);
     this.name = "DuplicateIdeaError";
   }
@@ -175,11 +175,14 @@ async function request(path: string, options: RequestOptions = {}): Promise<RawR
 
   const serverMessage = isRecord(data) && typeof data.message === "string" ? data.message : undefined;
   const fieldErrors = isRecord(data) ? parseFieldErrors(data.errors) : [];
-  const message =
-    serverMessage ?? STATUS_MESSAGES[response.status] ?? GENERIC_MESSAGES.http;
+  const message = serverMessage ?? STATUS_MESSAGES[response.status] ?? GENERIC_MESSAGES.http;
 
-  if (response.status === 409 && isRecord(data) && data.code === "IDEA_ALREADY_REGISTERED"
-      && isIdeaUid(data.existingUid)) {
+  if (
+    response.status === 409 &&
+    isRecord(data) &&
+    data.code === "IDEA_ALREADY_REGISTERED" &&
+    isIdeaUid(data.existingUid)
+  ) {
     const existingIdeas =
       Array.isArray(data.existingIdeas) && data.existingIdeas.every(isIdea) ? data.existingIdeas : [];
     throw new DuplicateIdeaError(message, data.existingUid, existingIdeas);
@@ -193,10 +196,17 @@ function isIdea(value: unknown): value is Idea {
     isIdeaUid(value.uid) &&
     Number.isInteger(value.ideaNumber) &&
     isStatus(value.status) &&
-    (value.history === undefined || (Array.isArray(value.history) && value.history.every((event) =>
-      isRecord(event) && isHistoricalStatus(event.newStatus) && (event.previousStatus === null || isHistoricalStatus(event.previousStatus))
-      && typeof event.recordedAt === "string" && typeof event.initialSnapshot === "boolean"
-      && (event.reason === null || typeof event.reason === "string")))) &&
+    (value.history === undefined ||
+      (Array.isArray(value.history) &&
+        value.history.every(
+          (event) =>
+            isRecord(event) &&
+            isHistoricalStatus(event.newStatus) &&
+            (event.previousStatus === null || isHistoricalStatus(event.previousStatus)) &&
+            typeof event.recordedAt === "string" &&
+            typeof event.initialSnapshot === "boolean" &&
+            (event.reason === null || typeof event.reason === "string"),
+        ))) &&
     (value.statusReason === null || typeof value.statusReason === "string") &&
     (value.updatedAt === null || typeof value.updatedAt === "string") &&
     typeof value.authorRe === "string" &&
@@ -231,15 +241,42 @@ export interface IdeaSearch {
   ideaNumber?: string; // número da ideia ("Ideia N")
 }
 
-export async function searchIdeas(search: IdeaSearch = {}, signal?: AbortSignal): Promise<Idea[]> {
+export interface IdeaPage {
+  items: Idea[];
+  counts: Record<IdeaStatus, number>;
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export async function searchIdeas(
+  search: IdeaSearch & {
+    page: number;
+    pageSize: number;
+    statuses: IdeaStatus[];
+    sort: string;
+    dir: string;
+  },
+  signal?: AbortSignal,
+): Promise<IdeaPage> {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(search)) {
-    if (typeof value === "string" && value.trim() !== "") params.set(key, value.trim());
+    const text = String(value).trim();
+    if (text) params.set(key, text);
   }
-  const query = params.toString();
-  const { data, status } = await request(query ? `/ideas?${query}` : "/ideas", { signal });
-  if (!Array.isArray(data) || !data.every(isIdea)) throw invalidResponse(status);
-  return data;
+  const { data, status } = await request(`/ideas?${params}`, { signal });
+  if (
+    !isRecord(data) ||
+    !Array.isArray(data.items) ||
+    !data.items.every(isIdea) ||
+    !Number.isInteger(data.total) ||
+    !isRecord(data.counts) ||
+    ![...REVIEW_STATUSES, "deleted"].every((key) => isRecord(data.counts) && Number.isInteger(data.counts[key])) ||
+    data.page !== search.page ||
+    data.pageSize !== search.pageSize
+  )
+    throw invalidResponse(status);
+  return data as unknown as IdeaPage;
 }
 
 function ideaPath(uid: string): string {
@@ -275,11 +312,7 @@ export async function updateIdea(
 }
 
 // Volta uma ideia excluída para pendente. Pode lançar DuplicateIdeaError.
-export async function restoreIdea(
-  uid: string,
-  signal?: AbortSignal,
-  confirmExistingUid?: string,
-): Promise<Idea> {
+export async function restoreIdea(uid: string, signal?: AbortSignal, confirmExistingUid?: string): Promise<Idea> {
   return requestIdea(ideaPath(uid), { method: "PATCH", body: { status: "pending" }, signal, confirmExistingUid });
 }
 
@@ -295,6 +328,9 @@ export interface PeriodCount {
 
 // Resumo da home: só ideias ativas, agrupadas pela data da ficha.
 export interface IdeaSummary {
+  yearly: PeriodCount[];
+  daily: PeriodCount[];
+  recent: Pick<Idea, "uid" | "authorRe" | "ideaDate" | "improvementArea">[];
   weekStart: string; // segunda-feira da semana atual
   monthStart: string; // primeiro dia do mês atual
   totalActive: number;
@@ -315,8 +351,8 @@ function isPeriodList(value: unknown): value is PeriodCount[] {
   );
 }
 
-export async function getSummary(signal?: AbortSignal): Promise<IdeaSummary> {
-  const { data, status } = await request("/ideas/summary", { signal });
+export async function getSummary(signal?: AbortSignal, filters: Record<string, string> = {}): Promise<IdeaSummary> {
+  const { data, status } = await request("/ideas/summary?" + new URLSearchParams(filters), { signal });
   if (
     !isRecord(data) ||
     typeof data.weekStart !== "string" ||
@@ -324,6 +360,17 @@ export async function getSummary(signal?: AbortSignal): Promise<IdeaSummary> {
     !Number.isInteger(data.totalActive) ||
     !Number.isInteger(data.thisWeek) ||
     !Number.isInteger(data.thisMonth) ||
+    !isPeriodList(data.yearly) ||
+    !isPeriodList(data.daily) ||
+    !Array.isArray(data.recent) ||
+    !data.recent.every(
+      (i) =>
+        isRecord(i) &&
+        isIdeaUid(i.uid) &&
+        typeof i.authorRe === "string" &&
+        typeof i.ideaDate === "string" &&
+        typeof i.improvementArea === "string",
+    ) ||
     !isPeriodList(data.weeks) ||
     !isPeriodList(data.months) ||
     !Array.isArray(data.years) ||

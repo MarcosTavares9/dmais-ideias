@@ -1,15 +1,17 @@
 import { Link } from "react-router-dom";
 import { formatDate, truncate } from "../lib/format";
-import type { Idea } from "../services/api";
+import type { IdeaSummary } from "../services/api";
 import { Card } from "./ui";
 import "./WeeklyIdeas.scss";
 
-export default function WeeklyIdeas({ title, week, to }: { title: string; week: Idea[]; to: string }) {
+export default function WeeklyIdeas({ title, week, to }: { title: string; week: IdeaSummary["recent"]; to: string }) {
   return (
     <Card>
       <div className="home__week-head">
         <h2 className="home__title">{title}</h2>
-        <Link to={to} className="home__week-all">Ver todas</Link>
+        <Link to={to} className="home__week-all">
+          Ver todas
+        </Link>
       </div>
       {week.length === 0 ? (
         <p className="home__empty">Nenhuma ideia nesta semana.</p>

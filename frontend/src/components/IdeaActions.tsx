@@ -7,16 +7,22 @@ export type Action = "in_review" | "approved" | "rejected" | "delete" | "restore
 
 const ACTIONS: Record<Action, { title: string; text: string; button: string; danger: boolean }> = {
   in_review: {
-    title: "Enviar para análise", text: "Durante a análise, você pode editar, aprovar ou reprovar a ficha. Decisões anteriores ficam no histórico.",
-    button: "Confirmar análise", danger: false,
+    title: "Enviar para análise",
+    text: "Durante a análise, você pode editar, aprovar ou reprovar a ficha. Decisões anteriores ficam no histórico.",
+    button: "Confirmar análise",
+    danger: false,
   },
   approved: {
-    title: "Aprovar ideia", text: "A ideia será marcada como aprovada e entrará no ranking de aprovações.",
-    button: "Aprovar", danger: false,
+    title: "Aprovar ideia",
+    text: "A ideia será marcada como aprovada e entrará no ranking de aprovações.",
+    button: "Aprovar",
+    danger: false,
   },
   rejected: {
-    title: "Reprovar ideia", text: "Informe por que a ideia não foi aprovada. O motivo ficará no histórico.",
-    button: "Reprovar", danger: true,
+    title: "Reprovar ideia",
+    text: "Informe por que a ideia não foi aprovada. O motivo ficará no histórico.",
+    button: "Reprovar",
+    danger: true,
   },
   delete: {
     title: "Excluir ficha",
@@ -45,7 +51,9 @@ export function IdeaActions({ status, openAction, onEdit }: ActionsProps) {
     <div className="idea-detail__actions">
       {status === "in_review" ? (
         <>
-          <Button variant="primary" onClick={() => openAction("approved")}>Aprovar</Button>
+          <Button variant="primary" onClick={() => openAction("approved")}>
+            Aprovar
+          </Button>
           <Button onClick={() => openAction("rejected")}>Reprovar</Button>
         </>
       ) : !archived ? (
@@ -56,10 +64,14 @@ export function IdeaActions({ status, openAction, onEdit }: ActionsProps) {
       {editable ? (
         <>
           <Button onClick={onEdit}>Editar</Button>
-          <Button variant="danger" onClick={() => openAction("delete")}>Excluir</Button>
+          <Button variant="danger" onClick={() => openAction("delete")}>
+            Excluir
+          </Button>
         </>
       ) : archived ? (
-        <Button variant="primary" onClick={() => openAction("restore")}>Restaurar ideia</Button>
+        <Button variant="primary" onClick={() => openAction("restore")}>
+          Restaurar ideia
+        </Button>
       ) : null}
     </div>
   );
@@ -76,7 +88,16 @@ interface DialogProps {
   onConfirm: () => void;
 }
 
-export function IdeaActionDialog({ ideaNumber, action, reason, setReason, busy, actionError, onClose, onConfirm }: DialogProps) {
+export function IdeaActionDialog({
+  ideaNumber,
+  action,
+  reason,
+  setReason,
+  busy,
+  actionError,
+  onClose,
+  onConfirm,
+}: DialogProps) {
   const needsReason = action === "rejected" || action === "delete";
   const reasonMissing = needsReason && reason.trim() === "";
   return (
@@ -85,7 +106,9 @@ export function IdeaActionDialog({ ideaNumber, action, reason, setReason, busy, 
       onClose={() => !busy && onClose()}
       footer={
         <>
-          <Button onClick={onClose} disabled={busy}>Voltar</Button>
+          <Button onClick={onClose} disabled={busy}>
+            Voltar
+          </Button>
           <Button
             variant={ACTIONS[action].danger ? "danger" : "primary"}
             onClick={onConfirm}
@@ -117,7 +140,11 @@ export function IdeaActionDialog({ ideaNumber, action, reason, setReason, busy, 
           <p className="idea-detail__reason-counter">{reason.length}/500</p>
         </div>
       ) : null}
-      {actionError ? <div className="idea-detail__modal-error"><Alert kind="error">{actionError}</Alert></div> : null}
+      {actionError ? (
+        <div className="idea-detail__modal-error">
+          <Alert kind="error">{actionError}</Alert>
+        </div>
+      ) : null}
     </Modal>
   );
 }

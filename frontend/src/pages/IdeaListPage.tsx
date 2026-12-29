@@ -7,9 +7,9 @@ import Pagination from "../components/Pagination";
 import { useLayout } from "../components/Layout";
 import { Alert, Button, Card, Loading } from "../components/ui";
 import { applyYear, onlyDigits } from "../lib/format";
-import { DEFAULT_SORT, sortIdeas, type Sort, type SortKey } from "../lib/ideaSort";
-import { PAGE_SIZE, paginate } from "../lib/pagination";
-import { REVIEW_STATUSES, getSummary, isApiError, searchIdeas, type Idea } from "../services/api";
+import { DEFAULT_SORT, type Sort, type SortKey } from "../lib/ideaSort";
+import { PAGE_SIZE } from "../lib/pagination";
+import { REVIEW_STATUSES, getSummary, isApiError, searchIdeas, type IdeaPage } from "../services/api";
 import "./IdeaListPage.scss";
 
 const EMPTY_FILTERS = { authorRe: "", exactRe: false, ideaDate: "", dateFrom: "", dateTo: "", year: "" };
@@ -38,7 +38,7 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
 
   const [draft, setDraft] = useState<Filters>(initial); // o que está digitado
   const [applied, setApplied] = useState<Filters>(initial); // o que foi buscado
-  const [results, setResults] = useState<Idea[] | null>(null);
+  const [results, setResults] = useState<IdeaPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [sort, setSort] = useState<Sort>(DEFAULT_SORT);
@@ -48,8 +48,7 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
   const [years, setYears] = useState<string[] | null>(null);
   const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
 
-  // Mudou a situação, a busca ou a ordem: volta para a primeira página.
-  useEffect(() => setPage(1), [statuses, applied, sort, pageSize]);
+  const defaultYear = !params.has("year") && !dateFrom && !dateTo;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -58,7 +57,7 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
         const found = summary.years.map(String);
         setYears(found);
         const first = found[0];
-        if (first !== undefined && !params.has("year") && !dateFrom && !dateTo) {
+        if (first !== undefined && defaultYear) {
           setDraft((current) => ({ ...current, year: first }));
           setApplied((current) => ({ ...current, year: first }));
         }
@@ -68,34 +67,53 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
         setYears([]); // sem os anos, a lista segue sem o filtro de ano
       });
     return () => controller.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [defaultYear]);
 
   useEffect(() => {
     if (years === null) return; // espera saber o ano mais recente antes da primeira busca
     const controller = new AbortController();
     setError(null);
     const { year, dateFrom, dateTo, exactRe, ...rest } = applied;
-    searchIdeas({
-      status: "all", ...rest, ...applyYear(year, dateFrom, dateTo),
-      ...(exactRe ? { authorMatch: "exact" } : {}),
-    }, controller.signal)
-      .then(setResults)
+    searchIdeas(
+      {
+        page,
+        pageSize,
+        statuses,
+        sort: sort.key,
+        dir: sort.dir,
+        status: "all",
+        ...rest,
+        ...applyYear(year, dateFrom, dateTo),
+        ...(exactRe ? { authorMatch: "exact" } : {}),
+      },
+      controller.signal,
+    )
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        const last = Math.max(1, Math.ceil(result.total / pageSize));
+        if (page > last) setPage(last);
+        else setResults(result);
+      })
       .catch((e: unknown) => {
         if (isApiError(e) && e.kind === "aborted") return;
         setError(isApiError(e) ? e.message : "Erro inesperado.");
       });
     return () => controller.abort();
-  }, [years, applied, reload]);
+  }, [years, applied, reload, statuses, sort, page, pageSize]);
 
   // Busca enquanto digita: aplica o que está digitado 250 ms depois da última tecla.
   useEffect(() => {
-    const timer = setTimeout(() => setApplied((current) => (sameFilters(current, draft) ? current : draft)), 250);
+    if (sameFilters(applied, draft)) return;
+    const timer = setTimeout(() => {
+      setPage(1);
+      setApplied(draft);
+    }, 250);
     return () => clearTimeout(timer);
-  }, [draft]);
+  }, [draft, applied]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    setPage(1);
     setApplied(draft);
   }
 
@@ -104,6 +122,7 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
       reset();
       return;
     }
+    setPage(1);
     setStatuses([...REVIEW_STATUSES]);
     const cleared = { ...EMPTY_FILTERS, year: years?.[0] ?? "" };
     setDraft(cleared);
@@ -114,76 +133,121 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
     setDraft((current) => ({ ...current, [key]: e.target.value }));
   // Clicar na coluna ordena por ela; clicar de novo inverte a direção.
   function sortBy(key: SortKey) {
+    setPage(1);
     setSort((current) =>
       current.key === key
         ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
         : { key, dir: key === "ideaNumber" || key === "ideaDate" ? "desc" : "asc" },
     );
   }
-  const ideas = results?.filter((idea) => statuses.includes(idea.status)) ?? null;
+  const total = statuses.length ? (results?.total ?? 0) : 0;
+  const items = statuses.length ? (results?.items ?? []) : [];
   const { exactRe, ...fields } = applied;
   const back = new URLSearchParams({ ...fields, ...(exactRe ? { authorMatch: "exact" } : {}) });
   for (const status of statuses) back.append("status", status);
-  const sorted = ideas ? sortIdeas(ideas, sort) : [];
-  const current = paginate(sorted, page, pageSize);
+  const current = {
+    page,
+    totalPages: Math.max(1, Math.ceil(total / pageSize)),
+    from: (page - 1) * pageSize + 1,
+    to: (page - 1) * pageSize + items.length,
+  };
   const filtering = Object.values(applied).some(Boolean);
 
   return (
     <PageHeading
       title="Ideias"
       description="Fichas do programa D+Ideias."
-      actions={<Button variant="primary" onClick={openNewIdea}>Nova ideia</Button>}
+      actions={
+        <Button variant="primary" onClick={openNewIdea}>
+          Nova ideia
+        </Button>
+      }
     >
       <div className="idea-list">
         <Card className="idea-list__filters">
           <form onSubmit={submit} aria-label="Buscar ideias">
             <div className="idea-list__filters-grid">
               <div>
-                <label htmlFor="f-re" className="field-label">RE do autor{draft.exactRe ? " (exato)" : ""}</label>
+                <label htmlFor="f-re" className="field-label">
+                  RE do autor{draft.exactRe ? " (exato)" : ""}
+                </label>
                 <input
                   id="f-re"
                   inputMode="numeric"
                   placeholder="ex.: 43"
                   value={draft.authorRe}
-                  onChange={(e) => setDraft((current) => ({ ...current, authorRe: onlyDigits(e.target.value), exactRe: false }))}
+                  onChange={(e) =>
+                    setDraft((current) => ({ ...current, authorRe: onlyDigits(e.target.value), exactRe: false }))
+                  }
                   className="field-input"
                 />
               </div>
               <div>
-                <label htmlFor="f-date" className="field-label">Data da ficha</label>
-                <input id="f-date" type="date" value={draft.ideaDate} onChange={set("ideaDate")} className="field-input" />
+                <label htmlFor="f-date" className="field-label">
+                  Data da ficha
+                </label>
+                <input
+                  id="f-date"
+                  type="date"
+                  value={draft.ideaDate}
+                  onChange={set("ideaDate")}
+                  className="field-input"
+                />
               </div>
               <div>
-                <label htmlFor="f-from" className="field-label">Período de</label>
-                <input id="f-from" type="date" value={draft.dateFrom} onChange={set("dateFrom")} className="field-input" />
+                <label htmlFor="f-from" className="field-label">
+                  Período de
+                </label>
+                <input
+                  id="f-from"
+                  type="date"
+                  value={draft.dateFrom}
+                  onChange={set("dateFrom")}
+                  className="field-input"
+                />
               </div>
               <div>
-                <label htmlFor="f-to" className="field-label">até</label>
+                <label htmlFor="f-to" className="field-label">
+                  até
+                </label>
                 <input id="f-to" type="date" value={draft.dateTo} onChange={set("dateTo")} className="field-input" />
               </div>
               <div>
-                <label htmlFor="f-year" className="field-label">Ano</label>
+                <label htmlFor="f-year" className="field-label">
+                  Ano
+                </label>
                 <select id="f-year" value={draft.year} onChange={set("year")} className="field-input">
                   <option value="">Todos</option>
                   {(years ?? []).map((y) => (
-                    <option key={y} value={y}>{y}</option>
+                    <option key={y} value={y}>
+                      {y}
+                    </option>
                   ))}
                 </select>
               </div>
             </div>
             <div className="idea-list__filter-actions">
               <Button onClick={clear}>Limpar</Button>
-              <Button type="submit" variant="primary">Buscar</Button>
+              <Button type="submit" variant="primary">
+                Buscar
+              </Button>
             </div>
           </form>
         </Card>
 
-        {results && ideas && !error && (
+        {results && !error && (
           <div className="idea-list__toolbar">
             <p className="idea-list__count" aria-live="polite">
-              <strong>{ideas.length}</strong> {ideas.length === 1 ? "ideia encontrada" : "ideias encontradas"}
+              <strong>{total}</strong> {total === 1 ? "ideia encontrada" : "ideias encontradas"}
             </p>
-            <StatusFilterMenu results={results} selected={statuses} onChange={setStatuses} />
+            <StatusFilterMenu
+              counts={results.counts}
+              selected={statuses}
+              onChange={(next) => {
+                setPage(1);
+                setStatuses(next);
+              }}
+            />
           </div>
         )}
 
@@ -192,17 +256,29 @@ function IdeaList({ params, reset }: { params: URLSearchParams; reset: () => voi
             <Alert kind="error">{error}</Alert>
             <Button onClick={() => setReload((n) => n + 1)}>Tentar de novo</Button>
           </div>
-        ) : ideas === null ? (
+        ) : results === null ? (
           <Loading />
-        ) : ideas.length === 0 ? (
+        ) : total === 0 ? (
           <Alert kind="info">
-            {!statuses.length ? "Selecione uma situação para ver as ideias." : filtering ? "Nenhuma ideia encontrada com esses filtros." : "Nenhuma ideia nesta situação."}
+            {!statuses.length
+              ? "Selecione uma situação para ver as ideias."
+              : filtering
+                ? "Nenhuma ideia encontrada com esses filtros."
+                : "Nenhuma ideia nesta situação."}
           </Alert>
         ) : (
           <>
-            <IdeaTable items={current.items} sort={sort} sortBy={sortBy} listQuery={back.toString()} />
-            <Pagination current={current} total={ideas.length} pageSize={pageSize}
-              setPage={setPage} setPageSize={setPageSize} />
+            <IdeaTable items={items} sort={sort} sortBy={sortBy} listQuery={back.toString()} />
+            <Pagination
+              current={current}
+              total={total}
+              pageSize={pageSize}
+              setPage={setPage}
+              setPageSize={(size) => {
+                setPage(1);
+                setPageSize(size);
+              }}
+            />
           </>
         )}
       </div>

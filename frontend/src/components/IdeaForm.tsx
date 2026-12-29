@@ -1,11 +1,5 @@
 import { useState, type FormEvent } from "react";
-import {
-  DuplicateIdeaError,
-  isApiError,
-  type CreateIdeaInput,
-  type FieldError,
-  type Idea,
-} from "../services/api";
+import { DuplicateIdeaError, isApiError, type CreateIdeaInput, type FieldError, type Idea } from "../services/api";
 import { onlyDigits, todayIso } from "../lib/format";
 import DuplicateDialog from "./DuplicateDialog";
 import { Alert, Button } from "./ui";
@@ -25,7 +19,12 @@ export const EMPTY_IDEA: CreateIdeaInput = {
 type FieldName = keyof CreateIdeaInput;
 
 const TEXT_FIELDS: { name: FieldName; label: string; hint: string; step: 1 | 2 }[] = [
-  { name: "improvementArea", label: "O que pode ser melhorado", hint: "Qual problema ou oportunidade foi percebido.", step: 1 },
+  {
+    name: "improvementArea",
+    label: "O que pode ser melhorado",
+    hint: "Qual problema ou oportunidade foi percebido.",
+    step: 1,
+  },
   { name: "currentProcess", label: "Como é feito hoje", hint: "Descreva a situação atual.", step: 2 },
   { name: "proposedImprovement", label: "Como pode ser melhorado", hint: "A sugestão do colaborador.", step: 2 },
   { name: "expectedBenefit", label: "Qual é o benefício", hint: "O ganho esperado com a melhoria.", step: 2 },
@@ -44,7 +43,11 @@ function validate(values: CreateIdeaInput): Partial<Record<FieldName, string>> {
   return errors;
 }
 
-const STEP1_FIELDS: FieldName[] = ["authorRe", "ideaDate", ...TEXT_FIELDS.filter((f) => f.step === 1).map((f) => f.name)];
+const STEP1_FIELDS: FieldName[] = [
+  "authorRe",
+  "ideaDate",
+  ...TEXT_FIELDS.filter((f) => f.step === 1).map((f) => f.name),
+];
 
 function fromApi(errors: FieldError[]): Partial<Record<FieldName, string>> {
   const result: Partial<Record<FieldName, string>> = {};
@@ -121,7 +124,9 @@ export default function IdeaForm({
   // "Próximo" (celular): confere só os campos da etapa 1 antes de avançar.
   function next() {
     const found = validate(values);
-    const stepErrors = Object.fromEntries(STEP1_FIELDS.filter((name) => found[name]).map((name) => [name, found[name]]));
+    const stepErrors = Object.fromEntries(
+      STEP1_FIELDS.filter((name) => found[name]).map((name) => [name, found[name]]),
+    );
     setErrors(stepErrors);
     if (Object.keys(stepErrors).length > 0) {
       setFormError("Corrija os campos indicados.");
@@ -140,7 +145,9 @@ export default function IdeaForm({
     <form onSubmit={handleSubmit} noValidate className={bare ? "idea-form" : "idea-form idea-form--card"}>
       {formError ? <Alert kind="error">{formError}</Alert> : null}
 
-      <p className="idea-form__progress" aria-live="polite">Etapa {step} de 2</p>
+      <p className="idea-form__progress" aria-live="polite">
+        Etapa {step} de 2
+      </p>
 
       <div className={`${stepClass(1)} idea-form__row`}>
         <div>
@@ -188,7 +195,10 @@ export default function IdeaForm({
 
       <div className="idea-form__texts">
         {TEXT_FIELDS.map(({ name, label, hint, step: fieldStep }) => (
-          <div key={name} className={`${stepClass(fieldStep)} ${fieldStep === 1 || name === "expectedBenefit" ? "idea-form__full" : ""}`.trim()}>
+          <div
+            key={name}
+            className={`${stepClass(fieldStep)} ${fieldStep === 1 || name === "expectedBenefit" ? "idea-form__full" : ""}`.trim()}
+          >
             <label htmlFor={name} className="idea-form__label">
               {label}
             </label>
@@ -222,12 +232,7 @@ export default function IdeaForm({
             Próximo
           </Button>
         ) : null}
-        <Button
-          type="submit"
-          variant="primary"
-          className={step === 1 ? "idea-form__desktop-only" : ""}
-          disabled={busy}
-        >
+        <Button type="submit" variant="primary" className={step === 1 ? "idea-form__desktop-only" : ""} disabled={busy}>
           {busy && !duplicate ? "Salvando…" : submitLabel}
         </Button>
       </div>

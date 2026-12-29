@@ -5,7 +5,9 @@
 
   &__filters {
     @apply rounded-2xl border-steel-200;
-    .field-label { @apply text-[0.7rem] tracking-wider; }
+    .field-label {
+      @apply text-[0.7rem] tracking-wider;
+    }
     .field-input {
       @apply mt-1.5 h-11 min-w-0 rounded-lg bg-steel-50 text-sm transition-colors focus:border-brand-500 focus:bg-white;
     }
@@ -38,11 +40,15 @@
 
   &__toolbar {
     @apply flex flex-wrap items-center justify-between gap-3;
-    > :last-child { @apply ml-auto; }
+    > :last-child {
+      @apply ml-auto;
+    }
   }
 
   &__count {
     @apply text-sm text-steel-600;
-    strong { @apply text-base font-bold text-navy-900 tabular-nums; }
+    strong {
+      @apply text-base font-bold text-navy-900 tabular-nums;
+    }
   }
 }

@@ -80,7 +80,41 @@ export function parseIdeaUid(raw: unknown): string {
 
 const listFiltersSchema = z.strictObject(
   {
-    status: z.enum([...IDEA_STATUSES, "active", "all"], { error: "Status inválido. Use active, all, pending, in_review, approved, rejected ou deleted." }).default("active"),
+    status: z
+      .enum([...IDEA_STATUSES, "active", "all"], {
+        error: "Status inválido. Use active, all, pending, in_review, approved, rejected ou deleted.",
+      })
+      .default("active"),
+    page: z
+      .string({ error: "page: informe um número inteiro maior que zero." })
+      .regex(/^[1-9]\d{0,8}$/, "page: informe um número inteiro maior que zero.")
+      .transform(Number)
+      .optional(),
+    pageSize: z
+      .string({ error: "pageSize: informe um número de 1 a 200." })
+      .regex(/^[1-9]\d{0,2}$/, "pageSize: informe um número de 1 a 200.")
+      .transform(Number)
+      .pipe(z.number().max(200, "pageSize: informe um número de 1 a 200."))
+      .optional(),
+    sort: z
+      .enum(["ideaNumber", "authorRe", "ideaDate", "improvementArea", "status"], {
+        error: "sort: use ideaNumber, authorRe, ideaDate, improvementArea ou status.",
+      })
+      .optional(),
+    dir: z.enum(["asc", "desc"], { error: "dir: use asc ou desc." }).optional(),
+    statuses: z
+      .string({ error: "statuses: informe situações separadas por vírgula." })
+      .transform((v) => v.split(","))
+      .pipe(
+        z
+          .array(
+            z.enum(IDEA_STATUSES, {
+              error: "statuses: use pending, in_review, approved, rejected ou deleted, separados por vírgula.",
+            }),
+          )
+          .max(5, "statuses: informe no máximo cinco situações."),
+      )
+      .optional(),
     authorRe: authorReField.optional(),
     authorMatch: z.literal("exact", { error: "Use exact para buscar o RE completo." }).optional(),
     ideaDate: ideaDateField.optional(),
@@ -97,7 +131,7 @@ const listFiltersSchema = z.strictObject(
   {
     error: (issue) =>
       issue.code === "unrecognized_keys"
-        ? "Filtro desconhecido. Use status, authorRe, authorMatch, ideaDate, dateFrom, dateTo ou ideaNumber."
+        ? "Filtro desconhecido. Confira os parâmetros de GET /ideas."
         : "Filtros inválidos.",
   },
 );
@@ -113,6 +147,10 @@ export function parseIdeaFilters(rawQuery: unknown): IdeaFilters {
   if (!result.success) throw invalidData(result.error);
 
   const filters = result.data;
+  if (filters.statuses && filters.status !== "all") throw new HttpError(400, "Use statuses com status=all.");
+  if (filters.page === undefined && (filters.pageSize || filters.sort || filters.dir || filters.statuses)) {
+    throw new HttpError(400, "Informe page para paginar, ordenar ou combinar situações.");
+  }
   if (filters.authorMatch && !filters.authorRe) {
     throw new HttpError(400, "Dados inválidos. Corrija os campos indicados.", [
       { field: "authorRe", message: "Informe o RE para a busca exata." },
@@ -148,4 +186,23 @@ export function parseDeletion(body: unknown): string {
   const result = z.strictObject({ reason: reasonField }).safeParse(body ?? {});
   if (!result.success) throw invalidData(result.error);
   return result.data.reason;
+}
+
+const summaryQuery = z.strictObject({
+  year: z
+    .string({ error: "year: informe um ano com quatro dígitos, até o ano atual." })
+    .regex(/^[1-9]\d{3}$/, "year: informe um ano com quatro dígitos, até o ano atual.")
+    .refine((y) => y <= todayIso().slice(0, 4), "year: informe um ano com quatro dígitos, até o ano atual.")
+    .optional(),
+  dateFrom: ideaDateField.optional(),
+  dateTo: ideaDateField.optional(),
+});
+export type SummaryQuery = z.infer<typeof summaryQuery>;
+
+export function parseSummaryQuery(raw: unknown): SummaryQuery {
+  const parsed = summaryQuery.safeParse(raw);
+  if (!parsed.success) throw invalidData(parsed.error);
+  const { dateFrom, dateTo } = parsed.data;
+  if (dateFrom && dateFrom > (dateTo ?? todayIso())) throw new HttpError(400, "Período inválido.");
+  return parsed.data;
 }

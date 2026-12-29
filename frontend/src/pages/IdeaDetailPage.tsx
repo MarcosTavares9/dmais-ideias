@@ -37,9 +37,7 @@ export default function IdeaDetailPage() {
   const listQuery = (location.state as { listQuery?: string } | null)?.listQuery;
   const listUrl = listQuery ? `/ideas?${listQuery}` : "/ideas";
   // Aviso vindo do cadastro ou da edição. Some quando a pessoa age sobre a ficha.
-  const [notice, setNotice] = useState<string | undefined>(
-    (location.state as { notice?: string } | null)?.notice,
-  );
+  const [notice, setNotice] = useState<string | undefined>((location.state as { notice?: string } | null)?.notice);
 
   const [idea, setIdea] = useState<Idea | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +67,9 @@ export default function IdeaDetailPage() {
     return (
       <div className="idea-detail__error">
         <Alert kind="error">{error}</Alert>
-        <Link to={listUrl} className="idea-detail__link">Voltar para a lista</Link>
+        <Link to={listUrl} className="idea-detail__link">
+          Voltar para a lista
+        </Link>
       </div>
     );
   }
@@ -122,15 +122,16 @@ export default function IdeaDetailPage() {
     <PageHeading
       title={`Ficha nº ${idea.ideaNumber}`}
       description="Dados da ficha cadastrada."
-      actions={
-        <IdeaActions status={idea.status} openAction={openAction} onEdit={() => setEditing(true)} />
-      }
+      actions={<IdeaActions status={idea.status} openAction={openAction} onEdit={() => setEditing(true)} />}
     >
       <div className="idea-detail">
-        <Link to={listUrl} className="idea-detail__back">Voltar para a lista de ideias</Link>
+        <Link to={listUrl} className="idea-detail__back">
+          Voltar para a lista de ideias
+        </Link>
         {notice ? <Alert kind="success">{notice}</Alert> : null}
         {idea.status === "rejected" && (
-          <Alert kind="info"><strong>Motivo da reprovação</strong>
+          <Alert kind="info">
+            <strong>Motivo da reprovação</strong>
             <p className="idea-detail__reason">{idea.statusReason}</p>
           </Alert>
         )}
@@ -167,9 +168,16 @@ export default function IdeaDetailPage() {
       </div>
 
       {action ? (
-        <IdeaActionDialog ideaNumber={idea.ideaNumber} action={action} busy={busy}
-          reason={reason} setReason={setReason} actionError={actionError}
-          onClose={() => setAction(null)} onConfirm={() => void run(action)} />
+        <IdeaActionDialog
+          ideaNumber={idea.ideaNumber}
+          action={action}
+          busy={busy}
+          reason={reason}
+          setReason={setReason}
+          actionError={actionError}
+          onClose={() => setAction(null)}
+          onConfirm={() => void run(action)}
+        />
       ) : null}
 
       {editing ? (

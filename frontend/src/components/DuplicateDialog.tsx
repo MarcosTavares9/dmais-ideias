@@ -52,12 +52,7 @@ export default function DuplicateDialog({
                 </p>
                 <p className="duplicate-list__summary">{truncate(idea.improvementArea, 140)}</p>
               </div>
-              <a
-                href={`/ideas/${idea.uid}`}
-                target="_blank"
-                rel="noreferrer"
-                className="duplicate-list__link"
-              >
+              <a href={`/ideas/${idea.uid}`} target="_blank" rel="noreferrer" className="duplicate-list__link">
                 Ver
               </a>
             </li>

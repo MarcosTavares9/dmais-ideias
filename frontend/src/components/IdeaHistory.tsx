@@ -13,8 +13,11 @@ export default function IdeaHistory({ events }: { events: StatusEvent[] }) {
           <li key={index}>
             <time dateTime={event.recordedAt}>{formatDateTime(event.recordedAt)}</time>
             <div>
-              {event.previousStatus ? statusLabel(event.previousStatus) + " → "
-                : event.initialSnapshot ? "Situação na migração · " : "Cadastro · "}
+              {event.previousStatus
+                ? statusLabel(event.previousStatus) + " → "
+                : event.initialSnapshot
+                  ? "Situação na migração · "
+                  : "Cadastro · "}
               <StatusBadge status={event.newStatus} />
               {event.reason && <p className="idea-detail__reason">{event.reason}</p>}
             </div>

@@ -9,7 +9,14 @@ import {
   updateIdea,
   evaluateIdea,
 } from "../services/idea.service.js";
-import { parseDeletion, parseIdeaFilters, parseIdeaInput, parseIdeaUid, parseStatusChange } from "../validators/idea.validator.js";
+import {
+  parseSummaryQuery,
+  parseDeletion,
+  parseIdeaFilters,
+  parseIdeaInput,
+  parseIdeaUid,
+  parseStatusChange,
+} from "../validators/idea.validator.js";
 
 // UID da ficha existente que o operador já viu e decidiu manter (cabeçalho opcional).
 function readConfirmation(req: Request): string | undefined {
@@ -76,8 +83,8 @@ export async function changeIdeaStatus(req: Request, res: Response): Promise<voi
   res.json(result.idea);
 }
 
-export async function getIdeaSummary(_req: Request, res: Response): Promise<void> {
-  res.json(await ideaSummary());
+export async function getIdeaSummary(req: Request, res: Response): Promise<void> {
+  res.json(await ideaSummary(parseSummaryQuery(req.query)));
 }
 
 export async function deleteIdea(req: Request, res: Response): Promise<void> {

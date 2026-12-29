@@ -7,7 +7,9 @@
     @apply space-y-3;
   }
 
-  .card { @apply sm:p-6; }
+  .card {
+    @apply sm:p-6;
+  }
 
   // Cartões de números: no celular ficam os três lado a lado, menores e sem rolagem.
   &__stats {
@@ -71,7 +73,9 @@
 
 .home__charts {
   @apply grid min-w-0 gap-6 xl:grid-cols-[1.2fr_1fr];
-  > * { @apply min-w-0; }
+  > * {
+    @apply min-w-0;
+  }
 }
 
 .stat {

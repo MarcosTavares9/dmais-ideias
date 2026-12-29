@@ -38,7 +38,11 @@ describe("periods: ano e ranking", () => {
     expect(months[1]).toMatchObject({ label: "fev", total: 2 });
   });
   it("lista os anos sem buracos até o atual", () => {
-    expect(yearsOf(["2024-05-01", "2026-01-01"], 2026).map((y) => [y.label, y.total])).toEqual([["2024", 1], ["2025", 0], ["2026", 1]]);
+    expect(yearsOf(["2024-05-01", "2026-01-01"], 2026).map((y) => [y.label, y.total])).toEqual([
+      ["2024", 1],
+      ["2025", 0],
+      ["2026", 1],
+    ]);
     expect(yearsOf([], 2026).map((y) => y.label)).toEqual(["2026"]);
   });
   it("ranqueia por total e desempata pelo RE", () => {

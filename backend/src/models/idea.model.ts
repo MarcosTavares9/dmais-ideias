@@ -9,7 +9,7 @@ export interface CreateIdeaInput {
 }
 
 export const IDEA_STATUSES = ["pending", "in_review", "approved", "rejected", "deleted"] as const;
-export type IdeaStatus = typeof IDEA_STATUSES[number];
+export type IdeaStatus = (typeof IDEA_STATUSES)[number];
 // As fichas migradas mantêm os eventos anteriores à migração 005.
 export type HistoricalStatus = IdeaStatus | "cancelled";
 
@@ -17,6 +17,11 @@ export type HistoricalStatus = IdeaStatus | "cancelled";
 // Os filtros se combinam com E.
 export interface IdeaFilters {
   status: IdeaStatus | "active" | "all";
+  page?: number;
+  pageSize?: number;
+  statuses?: IdeaStatus[];
+  sort?: "ideaNumber" | "authorRe" | "ideaDate" | "improvementArea" | "status";
+  dir?: "asc" | "desc";
   authorRe?: string;
   authorMatch?: "exact"; // sem este parâmetro, busca por trecho
   ideaDate?: string; // data exata da ficha

@@ -1,14 +1,28 @@
+import { todayIso } from "../config/calendar.js";
+import type { SummaryQuery } from "../validators/idea.validator.js";
 import type { PoolClient } from "pg";
 import { pool } from "../database/pool.js";
-import { toIdea, type CreateIdeaInput, type Idea, type IdeaFilters, type IdeaRow, type IdeaStatus, type HistoricalStatus } from "../models/idea.model.js";
+import {
+  toIdea,
+  type CreateIdeaInput,
+  type Idea,
+  type IdeaFilters,
+  type IdeaRow,
+  type IdeaStatus,
+  type HistoricalStatus,
+} from "../models/idea.model.js";
 
 const COLUMNS = `uid, idea_number, status, status_reason, updated_at, author_re, improvement_area,
   current_process, proposed_improvement, expected_benefit, idea_date, created_at`;
 
 function ideaValues(input: CreateIdeaInput): string[] {
   return [
-    input.authorRe, input.improvementArea, input.currentProcess,
-    input.proposedImprovement, input.expectedBenefit, input.ideaDate,
+    input.authorRe,
+    input.improvementArea,
+    input.currentProcess,
+    input.proposedImprovement,
+    input.expectedBenefit,
+    input.ideaDate,
   ];
 }
 
@@ -76,7 +90,7 @@ export async function insertIdea(input: CreateIdeaInput, confirmExistingUid?: st
   }
 }
 
-export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
+export async function findAllIdeas(filters: IdeaFilters) {
   // Só as condições (texto fixo) são montadas aqui; os valores sempre vão por parâmetro.
   const conditions: string[] = [];
   const params: unknown[] = [];
@@ -98,11 +112,53 @@ export async function findAllIdeas(filters: IdeaFilters): Promise<Idea[]> {
   if (filters.dateTo !== undefined) add("idea_date <= ?", filters.dateTo);
   if (filters.ideaNumber !== undefined) add("idea_number = ?", filters.ideaNumber);
 
-  const { rows } = await pool.query<IdeaRow>(
-    `SELECT ${COLUMNS} FROM ideas WHERE ${conditions.join(" AND ") || "TRUE"} ORDER BY idea_number DESC`,
+  const where = conditions.join(" AND ") || "TRUE";
+  // Preserva a resposta em lista para clientes que não pedem paginação.
+  if (!filters.page) {
+    const { rows } = await pool.query<IdeaRow>(
+      `SELECT ${COLUMNS} FROM ideas WHERE ${where} ORDER BY idea_number DESC`,
+      params,
+    );
+    return rows.map(toIdea);
+  }
+
+  // Só expressões fixas entram na ordenação. O desempate evita saltos entre páginas.
+  const columns = {
+    ideaNumber: "idea_number",
+    authorRe: AUTHOR_KEY_SQL,
+    ideaDate: "idea_date",
+    improvementArea: "lower(improvement_area)",
+    status: "status",
+  };
+  const direction = filters.dir === "asc" ? "ASC" : "DESC";
+  const sort = filters.sort ?? "ideaNumber";
+  const order =
+    (sort === "authorRe" ? `length(${AUTHOR_KEY_SQL}) ${direction}, ${AUTHOR_KEY_SQL}` : columns[sort]) +
+    ` ${direction}, idea_number DESC`;
+  const size = filters.pageSize ?? 10;
+  const selected = filters.statuses ?? null;
+  const selection = `($${params.length + 1}::text[] IS NULL OR status = ANY($${params.length + 1}::text[]))`;
+  params.push(selected, size, (filters.page - 1) * size);
+  // Uma única consulta mantém as contagens e a página no mesmo snapshot.
+  const { rows } = await pool.query<IdeaRow & { counts: Record<IdeaStatus, number>; total: number }>(
+    `WITH totals AS (
+       SELECT count(*) FILTER (WHERE ${selection})::int AS total,
+         json_build_object(
+           'pending',count(*) FILTER (WHERE status='pending'),
+           'in_review',count(*) FILTER (WHERE status='in_review'),
+           'approved',count(*) FILTER (WHERE status='approved'),
+           'rejected',count(*) FILTER (WHERE status='rejected'),
+           'deleted',count(*) FILTER (WHERE status='deleted')
+         ) AS counts FROM ideas WHERE ${where}
+     )
+     SELECT totals.*, page.* FROM totals LEFT JOIN LATERAL (
+       SELECT ${COLUMNS} FROM ideas WHERE ${where} AND ${selection}
+       ORDER BY ${order} LIMIT $${params.length - 1} OFFSET $${params.length}
+     ) page ON true ORDER BY ${order}`,
     params,
   );
-  return rows.map(toIdea);
+  const { total, counts } = rows[0]!;
+  return { items: rows.filter((r) => r.uid).map(toIdea), total, counts, page: filters.page, pageSize: size };
 }
 
 interface HistoryRow {
@@ -122,7 +178,8 @@ export async function findIdeaByUid(uid: string) {
          'recordedAt', h.recorded_at, 'initialSnapshot', h.initial_snapshot
        ) ORDER BY h.recorded_at DESC, h.uid), '[]'::json)
        FROM idea_status_history h WHERE h.idea_uid = ideas.uid
-     ) AS history FROM ideas WHERE uid = $1`, [uid],
+     ) AS history FROM ideas WHERE uid = $1`,
+    [uid],
   );
   const row = rows[0];
   return row ? { ...toIdea(row), history: row.history } : null;
@@ -189,7 +246,12 @@ export async function replaceIdea(
 }
 
 // A condição no UPDATE evita que dois pareceres concorrentes sobrescrevam a decisão.
-export async function transitionIdea(uid: string, status: IdeaStatus, reason: string | null, from: IdeaStatus[]): Promise<Idea | null> {
+export async function transitionIdea(
+  uid: string,
+  status: IdeaStatus,
+  reason: string | null,
+  from: IdeaStatus[],
+): Promise<Idea | null> {
   const { rows } = await pool.query<IdeaRow>(
     `UPDATE ideas SET status = $2, status_reason = $3, updated_at = now()
      WHERE uid = $1 AND status = ANY($4::text[]) RETURNING ${COLUMNS}`,
@@ -262,6 +324,9 @@ export async function restoreIdea(uid: string, confirmExistingUid?: string): Pro
 }
 
 export interface IdeaSummary {
+  yearly: { start: string; total: number }[];
+  daily: { start: string; total: number }[];
+  recent: { uid: string; authorRe: string; ideaDate: string; improvementArea: string }[];
   counts: Record<"pending" | "in_review" | "approved" | "rejected", number>;
   approvedAuthors: { authorRe: string; total: number }[];
   weekStart: string; // segunda-feira da semana atual
@@ -279,39 +344,53 @@ const SUMMARY_WEEKS = 12;
 const SUMMARY_MONTHS = 6;
 const SUMMARY_TOP_AUTHORS = 5;
 
-function monthlyRanking(approvedOnly: boolean) {
+function ranking(approvedOnly: boolean, from: string | null, to: string) {
   return pool.query<{ authorRe: string; total: number }>(
     `SELECT ${AUTHOR_KEY_SQL} AS "authorRe", count(*)::int AS total
        FROM ideas
       WHERE status <> 'deleted' AND (NOT $2::boolean OR status = 'approved')
-        AND idea_date BETWEEN date_trunc('month', current_date)::date AND current_date
+        AND ($3::date IS NULL OR idea_date >= $3) AND idea_date <= $4
       GROUP BY 1 ORDER BY total DESC, 1 LIMIT $1`,
-    [SUMMARY_TOP_AUTHORS, approvedOnly],
+    [SUMMARY_TOP_AUTHORS, approvedOnly, from, to],
   );
 }
 
-// Só fichas ativas, agrupadas pela data da ficha (idea_date). Semanas começam na segunda.
-// Períodos sem ideias aparecem com total 0, para o gráfico não ter buracos.
-export async function getSummary(): Promise<IdeaSummary> {
-  const [years, head, weeks, months, authors, approved] = await Promise.all([
+export async function getSummary(query: SummaryQuery): Promise<IdeaSummary> {
+  const today = todayIso();
+  const start = query.year ? `${query.year}-01-01` : null;
+  const end = query.year && query.year < today.slice(0, 4) ? `${query.year}-12-31` : today;
+  const from = query.dateFrom ?? (query.dateTo ? null : `${end.slice(0, 7)}-01`);
+  const to = query.dateTo && query.dateTo < today ? query.dateTo : today;
+  const [years, head, weeks, months, authors, approved, yearly, daily, recent] = await Promise.all([
     pool.query<{ year: number }>(
       "SELECT DISTINCT extract(year FROM idea_date)::int AS year FROM ideas ORDER BY year DESC",
     ),
-    pool.query<{ week_start: string; month_start: string; total: number; this_week: number; this_month: number; counts: IdeaSummary["counts"] }>(
-      `SELECT date_trunc('week', current_date)::date AS week_start,
-              date_trunc('month', current_date)::date AS month_start,
+    pool.query<{
+      week_start: string;
+      month_start: string;
+      total: number;
+      this_week: number;
+      this_month: number;
+      counts: IdeaSummary["counts"];
+    }>(
+      `WITH bounds AS (
+         SELECT greatest($1::date, date_trunc('week',$2::date)::date) AS week_start,
+           date_trunc('month',$2::date)::date AS month_start
+       )
+       SELECT week_start,month_start,
               json_build_object(
                 'pending', count(*) FILTER (WHERE status = 'pending'),
                 'in_review', count(*) FILTER (WHERE status = 'in_review'),
                 'approved', count(*) FILTER (WHERE status = 'approved'),
                 'rejected', count(*) FILTER (WHERE status = 'rejected')
               ) AS counts,
-              count(*) FILTER (WHERE status <> 'deleted')::int AS total,
-              count(*) FILTER (WHERE status <> 'deleted'
-                               AND idea_date BETWEEN date_trunc('week', current_date)::date AND current_date)::int AS this_week,
-              count(*) FILTER (WHERE status <> 'deleted'
-                               AND idea_date BETWEEN date_trunc('month', current_date)::date AND current_date)::int AS this_month
-       FROM ideas WHERE idea_date <= current_date`,
+              count(uid)::int AS total,
+              count(uid) FILTER (WHERE idea_date >= week_start)::int AS this_week,
+              count(uid) FILTER (WHERE idea_date >= month_start)::int AS this_month
+       FROM bounds LEFT JOIN ideas ON status <> 'deleted' AND idea_date <= $2
+         AND ($1::date IS NULL OR idea_date >= $1)
+       GROUP BY week_start,month_start`,
+      [start, end],
     ),
     pool.query<{ start: string; total: number }>(
       `SELECT s.start, count(i.uid)::int AS total
@@ -332,12 +411,31 @@ export async function getSummary(): Promise<IdeaSummary> {
        GROUP BY s.start ORDER BY s.start`,
       [SUMMARY_MONTHS],
     ),
-    monthlyRanking(false),
-    monthlyRanking(true),
+    ranking(false, from, to),
+    ranking(true, from, to),
+    pool.query<IdeaSummary["yearly"][number]>(
+      `SELECT date_trunc('year',idea_date)::date AS start,count(*)::int AS total
+       FROM ideas WHERE status <> 'deleted' AND idea_date <= current_date GROUP BY 1 ORDER BY 1`,
+    ),
+    pool.query<IdeaSummary["daily"][number]>(
+      `SELECT idea_date AS start,count(*)::int AS total FROM ideas
+       WHERE status <> 'deleted' AND idea_date BETWEEN $1 AND $2 GROUP BY 1 ORDER BY 1`,
+      [from, to],
+    ),
+    pool.query<IdeaSummary["recent"][number]>(
+      `SELECT uid,author_re AS "authorRe",idea_date AS "ideaDate",left(improvement_area,120) AS "improvementArea"
+       FROM ideas WHERE status <> 'deleted'
+         AND idea_date BETWEEN greatest($1::date,date_trunc('week',$2::date)::date) AND $2
+       ORDER BY idea_number DESC LIMIT 6`,
+      [start, end],
+    ),
   ]);
   const row = head.rows[0];
   if (!row) throw new Error("Resumo sem retorno.");
   return {
+    yearly: yearly.rows,
+    daily: daily.rows,
+    recent: recent.rows,
     weekStart: row.week_start,
     monthStart: row.month_start,
     totalActive: row.total,

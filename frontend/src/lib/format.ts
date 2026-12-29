@@ -14,7 +14,7 @@ export function formatDateTime(iso: string): string {
 }
 
 // Mesma data civil da API, mesmo quando o navegador está em outro fuso.
-const isoDate = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" });
+const isoDate = new Intl.DateTimeFormat("sv-SE", { timeZone: import.meta.env.BUSINESS_TIME_ZONE });
 
 export function todayIso(): string {
   return isoDate.format(new Date());

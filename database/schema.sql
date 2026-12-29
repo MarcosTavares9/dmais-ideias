@@ -45,11 +45,22 @@ CREATE TABLE ideas (
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ,
     status               TEXT NOT NULL DEFAULT 'pending',
-    status_reason        TEXT
+    status_reason        TEXT,
+    CONSTRAINT ck_ideas_status CHECK (
+        status IN ('pending','in_review','approved','rejected','deleted')
+    ),
+    CONSTRAINT ck_ideas_status_reason CHECK (
+        (status_reason IS NULL AND status <> 'rejected')
+        OR (status_reason IS NOT NULL AND status IN ('rejected','deleted')
+            AND char_length(status_reason) <= 500
+            AND replace(status_reason, chr(160), ' ') ~ '[^[:space:]]')
+    )
 );
 
 -- Índices para filtrar por autor e ordenar por data da ficha.
-CREATE INDEX idx_ideas_author_re ON ideas (author_re);
+CREATE INDEX idx_ideas_author_date ON ideas
+    ((coalesce(nullif(ltrim(author_re, '0'), ''), '0')), idea_date)
+    WHERE status <> 'deleted';
 CREATE INDEX idx_ideas_idea_date ON ideas (idea_date DESC);
 
 COMMENT ON TABLE  ideas            IS 'Fichas do programa D+Ideias';
@@ -58,14 +69,6 @@ COMMENT ON COLUMN ideas.idea_number IS 'Número sequencial da ideia (exibido com
 COMMENT ON COLUMN ideas.author_re  IS 'RE do autor (texto, apenas dígitos)';
 COMMENT ON COLUMN ideas.idea_date  IS 'Data de preenchimento da ficha física';
 COMMENT ON COLUMN ideas.created_at IS 'Momento do cadastro no sistema';
-ALTER TABLE ideas ADD CONSTRAINT ck_ideas_status CHECK (
-    status IN ('pending','in_review','approved','rejected','deleted')
-), ADD CONSTRAINT ck_ideas_status_reason CHECK (
-    (status_reason IS NULL AND status <> 'rejected')
-    OR (status_reason IS NOT NULL AND status IN ('rejected','deleted')
-        AND char_length(status_reason) <= 500
-        AND replace(status_reason, chr(160), ' ') ~ '[^[:space:]]')
-);
 COMMENT ON COLUMN ideas.status_reason IS 'Justificativa da decisão atual. Exclusões antigas podem não ter motivo.';
 
 CREATE TABLE idea_status_history (
@@ -75,7 +78,9 @@ CREATE TABLE idea_status_history (
     new_status TEXT NOT NULL,
     reason TEXT,
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
-    initial_snapshot BOOLEAN NOT NULL DEFAULT false
+    initial_snapshot BOOLEAN NOT NULL DEFAULT false,
+    CONSTRAINT ck_history_previous CHECK (previous_status IN ('pending','in_review','approved','rejected','deleted','cancelled')),
+    CONSTRAINT ck_history_new CHECK (new_status IN ('pending','in_review','approved','rejected','deleted','cancelled'))
 );
 CREATE INDEX idx_idea_history_date ON idea_status_history (idea_uid, recorded_at DESC);
 

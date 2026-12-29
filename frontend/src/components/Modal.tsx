@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useId, useRef, type ReactNode } from "react";
 import "./Modal.scss";
 
 interface ModalProps {
@@ -14,10 +14,14 @@ export default function Modal({ title, onClose, children, footer }: ModalProps) 
   const titleId = useId();
   const pressedOutside = useRef(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current;
+    const trigger = document.activeElement;
     if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
+    };
   }, []);
 
   return (
@@ -45,9 +49,7 @@ export default function Modal({ title, onClose, children, footer }: ModalProps) 
         </h2>
         <div className="modal__content">{children}</div>
       </div>
-      {footer ? (
-        <div className="modal__footer">{footer}</div>
-      ) : null}
+      {footer ? <div className="modal__footer">{footer}</div> : null}
     </dialog>
   );
 }

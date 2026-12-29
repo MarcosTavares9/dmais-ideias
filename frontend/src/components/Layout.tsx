@@ -6,18 +6,51 @@ import "./Layout.scss";
 
 // Ícones simples em SVG (sem biblioteca), herdam a cor do texto.
 const icon = (path: ReactNode) => (
-  <svg aria-hidden="true" viewBox="0 0 24 24" className="icon" fill="none" stroke="currentColor"
-       strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+  <svg
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    className="icon"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
     {path}
   </svg>
 );
 
 const navItems = [
-  { to: "/", label: "Início", end: true, icon: icon(<><path d="M3 11l9-8 9 8" /><path d="M5 10v10h14V10" /></>) },
-  { to: "/ideas", label: "Ideias", end: true, icon: icon(<><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></>) },
+  {
+    to: "/",
+    label: "Início",
+    end: true,
+    icon: icon(
+      <>
+        <path d="M3 11l9-8 9 8" />
+        <path d="M5 10v10h14V10" />
+      </>,
+    ),
+  },
+  {
+    to: "/ideas",
+    label: "Ideias",
+    end: true,
+    icon: icon(
+      <>
+        <path d="M8 6h13M8 12h13M8 18h13" />
+        <path d="M3 6h.01M3 12h.01M3 18h.01" />
+      </>,
+    ),
+  },
 ] as const;
 
-const newIdeaIcon = icon(<><circle cx="12" cy="12" r="9" /><path d="M12 8v8M8 12h8" /></>);
+const newIdeaIcon = icon(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v8M8 12h8" />
+  </>,
+);
 
 // Contexto que o Layout oferece às páginas: abrir o cadastro de ideia (um modal).
 export interface LayoutContext {
@@ -40,9 +73,7 @@ function Brand() {
         <span className="brand__name">
           D<span className="brand__plus">+</span>Ideias
         </span>
-        <span className="brand__tagline">
-          Melhoria contínua
-        </span>
+        <span className="brand__tagline">Melhoria contínua</span>
       </span>
     </Link>
   );
@@ -65,10 +96,7 @@ export default function Layout() {
 
   return (
     <div className="layout">
-      <a
-        href="#conteudo"
-        className="layout__skip-link"
-      >
+      <a href="#conteudo" className="layout__skip-link">
         Ir para o conteúdo
       </a>
 
@@ -83,32 +111,36 @@ export default function Layout() {
           aria-controls="menu-lateral"
           className="layout__icon-button"
         >
-          <svg aria-hidden="true" viewBox="0 0 24 24" className="icon icon--menu" fill="none" stroke="currentColor"
-               strokeWidth="2" strokeLinecap="round">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="icon icon--menu"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+          >
             <path d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
       </header>
 
-      {open ? (
-        <div className="layout__backdrop" onClick={() => setOpen(false)} aria-hidden="true" />
-      ) : null}
+      {open ? <div className="layout__backdrop" onClick={() => setOpen(false)} aria-hidden="true" /> : null}
 
       {/* Sidebar: fixo no computador, gaveta no celular */}
-      <aside
-        id="menu-lateral"
-        className={`sidebar ${open ? "sidebar--open" : ""}`.trim()}
-      >
+      <aside id="menu-lateral" className={`sidebar ${open ? "sidebar--open" : ""}`.trim()}>
         <div className="sidebar__header">
           <Brand />
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Fechar menu"
-            className="sidebar__close"
-          >
-            <svg aria-hidden="true" viewBox="0 0 24 24" className="icon" fill="none" stroke="currentColor"
-                 strokeWidth="2" strokeLinecap="round">
+          <button type="button" onClick={() => setOpen(false)} aria-label="Fechar menu" className="sidebar__close">
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              className="icon"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+            >
               <path d="M6 6l12 12M18 6L6 18" />
             </svg>
           </button>
@@ -134,9 +166,7 @@ export default function Layout() {
           </button>
         </nav>
 
-        <p className="sidebar__footer">
-          Cadastro de ideias de melhoria
-        </p>
+        <p className="sidebar__footer">Cadastro de ideias de melhoria</p>
       </aside>
 
       <main id="conteudo" className="layout__main">

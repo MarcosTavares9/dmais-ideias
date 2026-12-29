@@ -1,0 +1,12 @@
+**
+!backend/
+!backend/package*.json
+!backend/tsconfig.json
+!backend/src/**
+!frontend/
+!frontend/package*.json
+!frontend/index.html
+!frontend/*.config.*
+!frontend/tsconfig.json
+!frontend/src/**
+!frontend/public/**

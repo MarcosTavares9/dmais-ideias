@@ -7,9 +7,11 @@ const SHUTDOWN_TIMEOUT_MS = 10_000;
 const server = createApp().listen(env.PORT, env.HOST, (error) => {
   if (error) {
     const addressInUse = "code" in error && error.code === "EADDRINUSE";
-    console.error(addressInUse
-      ? `A porta ${env.PORT} já está em uso. Altere PORT ou libere a porta.`
-      : `Não foi possível iniciar a API na porta ${env.PORT}.`);
+    console.error(
+      addressInUse
+        ? `A porta ${env.PORT} já está em uso. Altere PORT ou libere a porta.`
+        : `Não foi possível iniciar a API na porta ${env.PORT}.`,
+    );
     process.exit(1);
   }
 

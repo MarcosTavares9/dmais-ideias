@@ -1,0 +1,20 @@
+{
+  "name": "dmais-ideias",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0",
+    "npm": ">=10"
+  },
+  "scripts": {
+    "lint": "eslint backend/integration backend/src frontend/src frontend/vite.config.ts",
+    "format": "prettier --write backend/integration backend/src frontend/src",
+    "format:check": "prettier --check backend/integration backend/src frontend/src"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "prettier": "^3.10.3",
+    "typescript": "5.9",
+    "typescript-eslint": "^8.79.0"
+  }
+}

@@ -1,3 +1,4 @@
+import type { SummaryQuery } from "../validators/idea.validator.js";
 import { HttpError } from "../errors/http-error.js";
 import type { CreateIdeaInput, Idea, IdeaFilters, IdeaStatus } from "../models/idea.model.js";
 import {
@@ -15,7 +16,7 @@ export function createIdea(input: CreateIdeaInput, confirmExistingUid?: string) 
   return insertIdea(input, confirmExistingUid);
 }
 
-export function listIdeas(filters: IdeaFilters): Promise<Idea[]> {
+export function listIdeas(filters: IdeaFilters) {
   return findAllIdeas(filters);
 }
 
@@ -75,6 +76,6 @@ export async function reactivateIdea(
   }
 }
 
-export function ideaSummary(): Promise<IdeaSummary> {
-  return getSummary();
+export function ideaSummary(query: SummaryQuery): Promise<IdeaSummary> {
+  return getSummary(query);
 }

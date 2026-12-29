@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HttpError } from "../errors/http-error.js";
-import {
-  parseIdeaFilters,
-  parseIdeaInput,
-  parseIdeaUid,
-  parseDeletion,
-  parseStatusChange,
-} from "./idea.validator.js";
+import { parseIdeaFilters, parseIdeaInput, parseIdeaUid, parseDeletion, parseStatusChange } from "./idea.validator.js";
 
 const valid = {
   authorRe: "000542",
@@ -109,7 +103,9 @@ describe("parseIdeaFilters", () => {
   });
 
   it("combina filtros e converte o número da ideia", () => {
-    expect(parseIdeaFilters({ authorRe: "000542", ideaDate: "2026-12-28", ideaNumber: "7", status: "rejected" })).toEqual({
+    expect(
+      parseIdeaFilters({ authorRe: "000542", ideaDate: "2026-12-28", ideaNumber: "7", status: "rejected" }),
+    ).toEqual({
       status: "rejected",
       authorRe: "000542",
       ideaDate: "2026-12-28",
@@ -126,9 +122,9 @@ describe("parseIdeaFilters", () => {
   });
 
   it("recusa período invertido", () => {
-    expect(failure(() => parseIdeaFilters({ dateFrom: "2026-12-31", dateTo: "2026-12-01" })).fieldErrors[0]?.field).toBe(
-      "dateFrom",
-    );
+    expect(
+      failure(() => parseIdeaFilters({ dateFrom: "2026-12-31", dateTo: "2026-12-01" })).fieldErrors[0]?.field,
+    ).toBe("dateFrom");
   });
 
   it.each([
@@ -149,38 +145,92 @@ describe("parseIdeaFilters", () => {
     expect(parseIdeaFilters({ authorRe: "000542" }).authorRe).toBe("000542");
     expect(parseIdeaFilters({ authorRe: "542" }).authorRe).toBe("542");
   });
+
+  it("aceita paginação, ordenação e situações combinadas", () => {
+    const filters = parseIdeaFilters({
+      status: "all",
+      page: "2",
+      pageSize: "25",
+      sort: "authorRe",
+      dir: "asc",
+      statuses: "approved,rejected",
+    });
+    expect(filters).toMatchObject({ page: 2, pageSize: 25, sort: "authorRe", dir: "asc" });
+    expect(filters.statuses).toEqual(["approved", "rejected"]);
+  });
+
+  it.each([
+    [{ page: "0" }, "page"],
+    [{ page: "1", pageSize: "201" }, "pageSize"],
+    [{ page: "1", pageSize: "abc" }, "pageSize"],
+    [{ page: "1", sort: "uid" }, "sort"],
+    [{ page: "1", dir: "up" }, "dir"],
+    [{ status: "all", page: "1", statuses: "approved,xyz" }, "statuses"],
+  ])("recusa paginação inválida em português: %j", (query, field) => {
+    const error = failure(() => parseIdeaFilters(query));
+    expect(error.status).toBe(400);
+    expect(error.fieldErrors[0]?.field).toBe(field);
+    expect(error.fieldErrors[0]?.message.startsWith(`${field}:`)).toBe(true);
+  });
+
+  it.each([
+    [{ pageSize: "10" }],
+    [{ sort: "status" }],
+    [{ status: "all", statuses: "approved" }],
+    [{ page: "1", statuses: "approved" }],
+  ])("exige page, e status=all com statuses: %j", (query) => {
+    expect(failure(() => parseIdeaFilters(query)).status).toBe(400);
+  });
 });
 
 describe("parseStatusChange", () => {
   it("aceita rejected com motivo e active sem motivo", () => {
-    expect(parseStatusChange({ status: "rejected", reason: "  Inviável  " })).toEqual({ status: "rejected", reason: "Inviável" });
+    expect(parseStatusChange({ status: "rejected", reason: "  Inviável  " })).toEqual({
+      status: "rejected",
+      reason: "Inviável",
+    });
     expect(parseStatusChange({ status: "active" })).toEqual({ status: "active" });
   });
 
   it("exige o motivo ao reprovar, informando o campo", () => {
-    for (const body of [{ status: "rejected" }, { status: "rejected", reason: "   " }, { status: "rejected", reason: "x".repeat(501) }]) {
+    for (const body of [
+      { status: "rejected" },
+      { status: "rejected", reason: "   " },
+      { status: "rejected", reason: "x".repeat(501) },
+    ]) {
       const error = failure(() => parseStatusChange(body));
       expect(error.status).toBe(400);
       expect(error.fieldErrors?.[0]?.field).toBe("reason");
     }
   });
 
-  it.each([{}, { status: "deleted" }, { status: "xyz" }, { status: "rejected", reason: "ok", x: 1 }, { status: "active", reason: "ok" }, null, "rejected"])(
-    "recusa %j",
-    (body) => {
-      expect(() => parseStatusChange(body)).toThrow(HttpError);
-    },
-  );
+  it.each([
+    {},
+    { status: "deleted" },
+    { status: "xyz" },
+    { status: "rejected", reason: "ok", x: 1 },
+    { status: "active", reason: "ok" },
+    null,
+    "rejected",
+  ])("recusa %j", (body) => {
+    expect(() => parseStatusChange(body)).toThrow(HttpError);
+  });
 });
 
 describe("parseDeletion", () => {
   it("devolve o motivo sem espaços nas pontas", () => {
     expect(parseDeletion({ reason: "  Ficha lançada por engano " })).toBe("Ficha lançada por engano");
   });
-  it.each([undefined, null, {}, { reason: "" }, { reason: "\u00a0 " }, { reason: 5 }, { reason: "ok", extra: 1 }, { reason: "x".repeat(501) }])(
-    "recusa %j",
-    (body) => {
-      expect(() => parseDeletion(body)).toThrow(HttpError);
-    },
-  );
+  it.each([
+    undefined,
+    null,
+    {},
+    { reason: "" },
+    { reason: "\u00a0 " },
+    { reason: 5 },
+    { reason: "ok", extra: 1 },
+    { reason: "x".repeat(501) },
+  ])("recusa %j", (body) => {
+    expect(() => parseDeletion(body)).toThrow(HttpError);
+  });
 });

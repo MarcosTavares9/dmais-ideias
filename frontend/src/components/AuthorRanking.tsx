@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { rankAuthors } from "../lib/periods";
-import type { Idea, IdeaSummary } from "../services/api";
+import type { IdeaSummary } from "../services/api";
 import { Card } from "./ui";
 import "./AuthorRanking.scss";
 
@@ -10,15 +9,12 @@ interface Props {
   hint: string;
   dateFrom: string | undefined;
   dateTo: string;
-  ideas: Idea[];
-  monthly: IdeaSummary | undefined;
+  summary: IdeaSummary;
 }
 
-export default function AuthorRanking({ title, hint, dateFrom, dateTo, ideas, monthly }: Props) {
+export default function AuthorRanking({ title, hint, dateFrom, dateTo, summary }: Props) {
   const [approvedOnly, setApprovedOnly] = useState(false);
-  const ranking = monthly
-    ? (approvedOnly ? monthly.approvedAuthors : monthly.topAuthors)
-    : rankAuthors(ideas.filter((idea) => !approvedOnly || idea.status === "approved").map((idea) => idea.authorRe));
+  const ranking = approvedOnly ? summary.approvedAuthors : summary.topAuthors;
   const top = ranking[0]?.total ?? 1;
 
   function rankingLink(authorRe: string) {
@@ -34,9 +30,15 @@ export default function AuthorRanking({ title, hint, dateFrom, dateTo, ideas, mo
         <h2 className="home__title">{title}</h2>
         <div className="home__toggle" role="group" aria-label="Tipo de ranking">
           {["Participação", "Aprovações"].map((label, i) => (
-            <button key={label} type="button" aria-pressed={approvedOnly === (i === 1)}
+            <button
+              key={label}
+              type="button"
+              aria-pressed={approvedOnly === (i === 1)}
               className={`home__toggle-button ${approvedOnly === (i === 1) ? "home__toggle-button--active" : ""}`}
-              onClick={() => setApprovedOnly(i === 1)}>{label}</button>
+              onClick={() => setApprovedOnly(i === 1)}
+            >
+              {label}
+            </button>
           ))}
         </div>
       </div>
@@ -56,10 +58,7 @@ export default function AuthorRanking({ title, hint, dateFrom, dateTo, ideas, mo
                 </Link>
               </div>
               <div className="home__rank-track">
-                <div
-                  className="home__rank-fill"
-                  style={{ width: `${(author.total / top) * 100}%` }}
-                />
+                <div className="home__rank-fill" style={{ width: `${(author.total / top) * 100}%` }} />
               </div>
             </li>
           ))}

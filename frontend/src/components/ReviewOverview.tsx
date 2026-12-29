@@ -12,7 +12,15 @@ const ROWS: { status: ReviewStatus; label: string }[] = [
 ];
 const percent = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
 
-export default function ReviewOverview({ counts, from, until }: { counts: IdeaSummary["counts"]; from: string; until: string }) {
+export default function ReviewOverview({
+  counts,
+  from,
+  until,
+}: {
+  counts: IdeaSummary["counts"];
+  from: string;
+  until: string;
+}) {
   const decided = counts.approved + counts.rejected;
   const total = decided + counts.pending + counts.in_review;
   const approval = decided ? percent.format(counts.approved / decided) : "—";
@@ -24,37 +32,59 @@ export default function ReviewOverview({ counts, from, until }: { counts: IdeaSu
   return (
     <Card className="review">
       <h2 className="review__title">Situação das ideias</h2>
-      <p className="review__caption">{formatDate(from)} a {formatDate(until)} · sem excluídas</p>
+      <p className="review__caption">
+        {formatDate(from)} a {formatDate(until)} · sem excluídas
+      </p>
       <div className="review__body">
         <div className="review__ring">
           <svg viewBox="0 0 100 100" aria-hidden="true">
             <circle cx="50" cy="50" r="43" pathLength="100" className="review__track" />
-            {portions.map(({ status, start, share }) => share > 0 && (
-              <circle key={status} cx="50" cy="50" r="43" pathLength="100"
-                className={`review__${status}`} strokeDasharray={`${share * 100} 100`} strokeDashoffset={-start * 100} />
-            ))}
+            {portions.map(
+              ({ status, start, share }) =>
+                share > 0 && (
+                  <circle
+                    key={status}
+                    cx="50"
+                    cy="50"
+                    r="43"
+                    pathLength="100"
+                    className={`review__${status}`}
+                    strokeDasharray={`${share * 100} 100`}
+                    strokeDashoffset={-start * 100}
+                  />
+                ),
+            )}
           </svg>
           <strong>{total}</strong>
           <span>ideias</span>
         </div>
         <table className="review__table" aria-label="Distribuição de ideias por situação">
-          <thead><tr><th>Situação</th><th>Qtd.</th><th>%</th></tr></thead>
+          <thead>
+            <tr>
+              <th>Situação</th>
+              <th>Qtd.</th>
+              <th>%</th>
+            </tr>
+          </thead>
           <tbody>
             {portions.map(({ status, label, count, share }) => (
               <tr key={status}>
                 <th scope="row">
                   <Link to={`/ideas?status=${status}&dateFrom=${from}&dateTo=${until}`}>
-                    <span className={`review__${status}`} />{label}
+                    <span className={`review__${status}`} />
+                    {label}
                   </Link>
                 </th>
-                <td>{count}</td><td>{percent.format(share)}</td>
+                <td>{count}</td>
+                <td>{percent.format(share)}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <div className="review__rate">
-        <div><h3>Taxa de aprovação</h3>
+        <div>
+          <h3>Taxa de aprovação</h3>
           <p>{decided ? `${counts.approved} de ${decided} com decisão` : "Ainda não há decisões"}</p>
         </div>
         <strong>{approval}</strong>

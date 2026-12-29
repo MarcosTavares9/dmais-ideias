@@ -11,9 +11,8 @@ export async function checkHealth(): Promise<HealthResult> {
   } catch (error) {
     // Registra só nome e código; a mensagem pode conter detalhes internos.
     const name = error instanceof Error ? error.name : "desconhecido";
-    const code = error instanceof Error && "code" in error && typeof error.code === "string"
-      ? error.code
-      : "desconhecido";
+    const code =
+      error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : "desconhecido";
     console.error(`Falha na verificação do banco (${name}, código: ${code}).`);
     return { healthy: false };
   }

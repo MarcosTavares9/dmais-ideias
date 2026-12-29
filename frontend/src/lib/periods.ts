@@ -33,8 +33,7 @@ export interface Bucket {
   total: number;
 }
 
-const count = (dates: string[], from: string, to: string): number =>
-  dates.filter((d) => d >= from && d <= to).length;
+const count = (dates: string[], from: string, to: string): number => dates.filter((d) => d >= from && d <= to).length;
 
 // Semanas que tocam o mês. A primeira e a última ficam cortadas nos limites do mês,
 // e só contam as ideias com data dentro do mês.

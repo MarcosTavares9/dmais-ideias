@@ -2,7 +2,8 @@ import "dotenv/config";
 import { z } from "zod";
 
 function integerSetting(min: number, max: number, fallback: number) {
-  return z.string()
+  return z
+    .string()
     .regex(/^[0-9]+$/, "use apenas dígitos de 0 a 9, sem espaços")
     .transform(Number)
     .refine((value) => value >= min && value <= max, `deve estar entre ${min} e ${max}`)
@@ -17,10 +18,12 @@ const envSchema = z.object({
   HOST: z.string().trim().min(1).default("127.0.0.1"),
   DATABASE_URL: z.string({ error: "é obrigatória" }).refine((value) => {
     const url = URL.parse(value);
-    return url !== null
-      && (url.protocol === "postgresql:" || url.protocol === "postgres:")
-      && url.hostname.length > 0
-      && url.pathname.length > 1;
+    return (
+      url !== null &&
+      (url.protocol === "postgresql:" || url.protocol === "postgres:") &&
+      url.hostname.length > 0 &&
+      url.pathname.length > 1
+    );
   }, "use uma URL PostgreSQL com host e nome do banco"),
   DB_POOL_MAX: integerSetting(1, 100, 10),
   DB_CONNECTION_TIMEOUT_MS: timeoutSetting,
